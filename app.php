@@ -1,0 +1,107 @@
+<?php
+require __DIR__.'/db.php';
+session_name('sillage');
+session_start(['cookie_httponly'=>true,'cookie_samesite'=>'Lax','use_strict_mode'=>true]);
+header('Cache-Control: no-store');
+header("Content-Security-Policy: default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'; form-action 'self'");
+$token=$_SESSION['token']??=bin2hex(random_bytes(32));
+function h($x){return htmlspecialchars((string)$x,ENT_QUOTES,'UTF-8');}
+function go($url,$message=''){
+ $_SESSION['message']=$message;
+ header('Location: '.$url,true,303);exit;
+}
+function check($ok,$message='Opération impossible.'){
+ if(!$ok) throw new DomainException($message);
+}
+function field($key,$max=120,$required=false){
+ $value=trim((string)($_POST[$key]??''));
+ check(mb_strlen($value)<=$max && (!$required || $value!==''),'Champ manquant ou trop long.');
+ return $value;
+}
+function emailField($required=false){
+ $mail=strtolower(field('email',190,$required));
+ check($mail==='' || filter_var($mail,FILTER_VALIDATE_EMAIL),'Adresse e-mail invalide.');
+ return $mail;
+}
+$user=queryDB('SELECT id,name,admin FROM users WHERE id=? AND active=1',[$_SESSION['uid']??0])->fetch();
+$admin=$user && $user['admin'];
+$scope=$admin?'1=1':'l.owner_id='.(int)($user['id']??0);
+$id=(int)($_GET['id']??0);
+$lead=$id && $user ? queryDB("SELECT l.*,u.name owner FROM leads l JOIN users u ON u.id=l.owner_id WHERE l.id=? AND $scope",[$id])->fetch():null;
+$message=$_SESSION['message']??'';
+unset($_SESSION['message']);
+if($_SERVER['REQUEST_METHOD']==='POST'){
+ try{
+  check(hash_equals($token,$_POST['token']??''),'Session expirée. Actualisez la page.');
+  $action=field('action');
+  if($action==='login'){
+   $account=queryDB('SELECT * FROM users WHERE email=? AND active=1',[emailField(true)])->fetch();
+   check($account && password_verify($_POST['password'],$account['password_hash']),'Identifiants incorrects ou compte désactivé.');
+   session_regenerate_id(true);
+   $_SESSION=['uid'=>$account['id']];
+   go('./');
+  }
+  if($action==='logout'){session_destroy();header('Location: ./');exit;}
+  check($user);
+  if($action==='user'){
+   check($admin);
+   $uid=(int)field('uid');
+   $name=field('name',120,true);
+   $mail=emailField(true);
+   $role=isset($_POST['admin'])?1:0;
+   $active=isset($_POST['active'])?1:0;
+   check($uid!=$user['id'] || ($role && $active),'Gardez votre compte administrateur actif.');
+   check(!queryDB('SELECT id FROM users WHERE email=? AND id<>?',[$mail,$uid])->fetch(),'Adresse déjà utilisée.');
+   $pwd=$_POST['password']??'';
+   check(($uid && $pwd==='') || (strlen($pwd)>=10 && strlen($pwd)<=72),'Mot de passe de 10 à 72 octets requis.');
+   if($uid){
+    $values=[$name,$mail,$role,$active];
+    if($pwd!=='') $values[]=password_hash($pwd,PASSWORD_DEFAULT);
+    $values[]=$uid;
+    queryDB('UPDATE users SET name=?,email=?,admin=?,active=?'.($pwd!==''?',password_hash=?':'').' WHERE id=?',$values);
+   }else queryDB('INSERT INTO users(name,email,admin,active,password_hash) VALUES(?,?,?,?,?)',[$name,$mail,$role,$active,password_hash($pwd,PASSWORD_DEFAULT)]);
+   go('?p=users','Compte enregistré.');
+  }
+  if($id) check($lead);
+  if($action==='archive' && $lead){
+   queryDB("UPDATE leads SET archived=1-archived WHERE id=?",[$id]);
+   go('?p=leads',$lead['archived']?'Lead restauré.':'Lead archivé.');
+  }
+  check(!$lead || !$lead['archived']);
+  if($action==='save'){
+   $mail=emailField();
+   $phone=field('phone',40);
+   check($mail!=='' || $phone!=='','Indiquez un téléphone ou une adresse e-mail.');
+   check($phone==='' || preg_match('/^[+0-9 ().-]+$/',$phone) && strlen(preg_replace('/\D/','',$phone))>=6,'Téléphone invalide.');
+   $stage=field('stage');
+   check(isset($stages[$stage]));
+   $owner=$admin?(int)field('owner'):$user['id'];
+   check(queryDB('SELECT id FROM users WHERE id=? AND active=1',[$owner])->fetch(),'Choisissez un responsable actif.');
+   $values=[field('name',120,true),field('company'),$mail,$phone,field('source'),field('notes',5000),$stage,$owner];
+   if($id) queryDB('UPDATE leads SET name=?,company=?,email=?,phone=?,source=?,notes=?,stage=?,owner_id=? WHERE id=?',[...$values,$id]);
+   else{
+    queryDB('INSERT INTO leads(name,company,email,phone,source,notes,stage,owner_id,created_at) VALUES(?,?,?,?,?,?,?,?,?)',[...$values,date('Y-m-d H:i:s')]);
+    $id=$db->lastInsertId();
+   }
+   go('?id='.$id,'Lead enregistré.');
+  }
+  check($lead);
+  $aid=(int)field('aid');
+  if($aid) check(queryDB('SELECT id FROM activities WHERE id=? AND lead_id=? AND done=0',[$aid,$id])->fetch());
+  if($action==='done' && $aid){
+   queryDB('UPDATE activities SET done=1 WHERE id=? AND lead_id=?',[$aid,$id]);
+  }elseif($action==='activity'){
+   $kind=field('kind');
+   $when=field('scheduled');
+   $date=DateTime::createFromFormat('!Y-m-d\TH:i',$when);
+   check(isset($types[$kind]) && $date && $date->format('Y-m-d\TH:i')===$when,'Date ou type invalide.');
+   $values=[$kind,$date->format('Y-m-d H:i:s'),field('detail',3000,true),field('context',150,$kind==2),(int)($kind==2)];
+   if($aid) queryDB('UPDATE activities SET kind=?,scheduled=?,detail=?,context=?,done=? WHERE id=? AND lead_id=?',[...$values,$aid,$id]);
+   else queryDB('INSERT INTO activities(kind,scheduled,detail,context,done,lead_id,author_id) VALUES(?,?,?,?,?,?,?)',[...$values,$id,$user['id']]);
+  }else check(false);
+  go('?id='.$id,'Suivi mis à jour.');
+ }catch(DomainException $e){$message=$e->getMessage();}
+}
+if($id && $user && !$lead){http_response_code(404);$message='Fiche inaccessible.';}
+$page=$lead?'detail':($_GET['p']??'home');
+if(!in_array($page,['detail','home','leads','agenda','archive','users']) || ($page==='users'&&!$admin) || ($page==='detail'&&!$lead)) $page='home';
