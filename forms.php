@@ -3,21 +3,31 @@ function inputField($label,$key,$value='',$type='text',$required=false,$max=120)
 <label><?=h($label)?><?=$required?' *':''?><input type="<?=$type?>" name="<?=$key?>" value="<?=h($value)?>" maxlength="<?=$max?>" <?=$required?'required':''?>></label>
 <?php }
 function activityForm($a=[]){
- global $types;
- $editing=isset($a['id']);?>
-<details class="box" <?=$editing?'':'open'?>><summary><?=$editing?'Modifier le suivi':'Ajouter un suivi'?></summary>
+ global $types,$action;
+ $editing=isset($a['id']);
+ $draft=($action??'')==='activity' && (string)($_POST['aid']??'0')===(string)($a['id']??0);
+ $values=$draft?$_POST:$a;
+ $scheduled=$draft?($values['scheduled']??''):date('Y-m-d\TH:i',strtotime($a['scheduled']??'now'));?>
+<details class="box" <?=(!$editing || $draft)?'open':''?>><summary><?=$editing?'Modifier le suivi':'Ajouter un suivi'?></summary>
 <form method="post"><?php postFields('activity')?>
 <input type="hidden" name="aid" value="<?=$a['id']??0?>">
-<label>Type<select name="kind"><?php options($types,$a['kind']??0)?></select></label>
-<?php inputField('Date et heure','scheduled',date('Y-m-d\TH:i',strtotime($a['scheduled']??'now')),'datetime-local',true);
-inputField('Lieu ou canal (obligatoire pour une interaction)','context',$a['context']??'','text',false,150);?>
-<label>Objet ou compte rendu *<textarea name="detail" maxlength="3000" required><?=h($a['detail']??'')?></textarea></label>
+<label>Type<select name="kind"><?php options($types,$values['kind']??0)?></select></label>
+<?php inputField('Date et heure','scheduled',$scheduled,'datetime-local',true);
+inputField('Lieu ou canal (obligatoire pour une interaction)','context',$values['context']??'','text',false,150);?>
+<label>Objet ou compte rendu *<textarea name="detail" maxlength="3000" required><?=h($values['detail']??'')?></textarea></label>
 <button>Enregistrer le suivi</button></form></details>
 <?php }
 if($page==='users'):
 $accounts=queryDB('SELECT id,name,email,active,admin FROM users ORDER BY name')->fetchAll();
+?><section class="box account-overview"><h2>Vue des utilisateurs</h2>
+<div class="account-stats"><div><strong><?=count($accounts)?></strong> Comptes</div>
+<div><strong><?=count(array_filter($accounts,fn($a)=>$a['active']))?></strong> Actifs</div>
+<div><strong><?=count(array_filter($accounts,fn($a)=>$a['admin']))?></strong> Administrateurs</div></div>
+<p>Les administrateurs voient tous les leads et gèrent les comptes. Les commerciaux voient leurs propres leads.</p></section>
+<?php
 foreach([[],...$accounts] as $account):?>
-<details class="box"><summary><?=!$account?'+ Ajouter un utilisateur':h($account['name']).' · '.($account['admin']?'Administrateur':'Commercial').($account['active']?'':' · Désactivé')?></summary>
+<details class="box user-list"><summary><?php if($account):?><?=avatar($account['name'],$account['id'])?> <?=h($account['name'])?> <span class="role-badge"><?=$account['admin']?'Administrateur':'Commercial'?></span> <small><?=$account['active']?'Actif':'Désactivé'?> · <?=h($account['email'])?></small>
+<?php else:?>+ Ajouter un utilisateur<?php endif?></summary>
 <form method="post"><?php postFields('user')?>
 <input type="hidden" name="uid" value="<?=$account['id']??0?>">
 <?php inputField('Nom','name',$account['name']??'','text',true);
@@ -30,8 +40,11 @@ inputField($account?'Nouveau mot de passe (laisser vide pour conserver)':'Mot de
 $locked=!empty($lead['archived']);
 $data=($action??'')==='save'?$_POST:($lead?:[]);
 ?>
-<div class="split"><div><section class="box">
+<div class="split"><div><section class="box lead-form">
 <h2><?=$lead?($locked?'Fiche archivée':'Fiche du lead'):'Nouveau lead'?></h2>
+<?php if($lead && !$locked):?><form class="quick-stage" method="post"><?php postFields('stage')?>
+<label>Changer le statut<select name="stage"><?php options($stages,$lead['stage'])?></select></label>
+<button>Mettre à jour</button></form><?php endif?>
 <form method="post"><?php postFields('save')?>
 <fieldset <?=$locked?'disabled':''?>>
 <?php inputField('Nom complet','name',$data['name']??'','text',true);
@@ -47,13 +60,21 @@ inputField('Source','source',$data['source']??'');?>
 <label>Notes<textarea name="notes" maxlength="5000"><?=h($data['notes']??'')?></textarea></label>
 <?php if(!$locked):?><div class="actions"><button>Enregistrer le lead</button><a href="?p=leads">Annuler</a></div><?php endif?>
 </fieldset></form></section>
-<?php if($lead):?><details class="mt-3"><summary><?=$locked?'Restaurer':'Archiver'?> ce lead</summary><form method="post"><?php postFields('archive')?><p>L’historique sera conservé. Seuls les leads actifs apparaissent dans l’agenda.</p><button>Confirmer</button></form></details><?php endif?>
+<?php if($lead):?><details class="mt-3"><summary><?=$locked?'Restaurer ce lead':'Supprimer ce lead (archiver)'?></summary><form method="post"><?php postFields('archive')?><p>L’historique sera conservé. Les leads archivés peuvent être restaurés depuis les archives.</p><button>Confirmer</button></form></details><?php endif?>
 </div>
 <?php if($lead):?><div>
 <?php if(!$locked)activityForm();
 $items=queryDB('SELECT a.*,u.name author FROM activities a JOIN users u ON u.id=a.author_id WHERE lead_id=? ORDER BY done, CASE WHEN done=0 THEN scheduled END ASC,scheduled DESC',[$id])->fetchAll();?>
-<section class="box"><h2>Suivi et historique</h2>
-<?php if(!$items)echo '<p>Aucune activité enregistrée.</p>';
+<?php $history=is_string($_GET['history']??null)?$_GET['history']:'all';
+if(!in_array($history,['all','open','done'],true))$history='all';
+$allItems=$items;
+if($history!=='all')$items=array_values(array_filter($items,fn($a)=>(bool)$a['done']===($history==='done')));
+$next=array_values(array_filter($allItems,fn($a)=>!$a['done']));?>
+<section class="box activity-history"><h2>Suivi et historique</h2>
+<?php if($next && !$locked):?><p class="next-action">Prochaine action · <?=date('d/m/Y H:i',strtotime($next[0]['scheduled']))?> · <?=h($types[$next[0]['kind']])?></p><?php endif?>
+<div class="filter-tabs"><?php foreach(['all'=>'Tout','open'=>'À faire','done'=>'Terminé'] as $key=>$label):?>
+<a class="<?=$history===$key?'selected':''?>" href="?id=<?=$id?>&history=<?=$key?>"><?=$label?></a><?php endforeach?></div>
+<?php if(!$items)echo '<p>Aucune activité correspondante.</p>';
 foreach($items as $a):?>
 <article><b><?=$types[$a['kind']]?> · <?=date('d/m/Y H:i',strtotime($a['scheduled']))?></b>
 <small><?=h($a['author'])?> · <?=h($a['context'])?> <?=$a['done']?'✓ Terminé':'À faire'?></small>

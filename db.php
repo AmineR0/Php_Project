@@ -2,7 +2,7 @@
 date_default_timezone_set('Africa/Casablanca');
 $stages=['Nouveau','Contacté','En négociation','Converti','Perdu'];
 $types=['Relance','Rendez-vous','Interaction'];
-$dsn=getenv('DB_DSN') ?: 'sqlite:'.__DIR__.'/data/demo.sqlite';
+$dsn=getenv('DB_DSN') ?: 'mysql:host=127.0.0.1;port=3306;dbname=sillage_crm_646fbe65;charset=utf8mb4';
 $sqlite=str_starts_with($dsn,'sqlite:');
 $db=new PDO($dsn,getenv('DB_USER')?:'root',getenv('DB_PASS')?:'',[
  PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION,PDO::ATTR_DEFAULT_FETCH_MODE=>PDO::FETCH_ASSOC,

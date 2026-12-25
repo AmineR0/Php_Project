@@ -68,6 +68,13 @@ if($_SERVER['REQUEST_METHOD']==='POST'){
    go('?p=leads',$lead['archived']?'Lead restauré.':'Lead archivé.');
   }
   check(!$lead || !$lead['archived']);
+  if($action==='stage'){
+   check($lead);
+   $stage=field('stage');
+   check(isset($stages[$stage]),'Statut invalide.');
+   queryDB('UPDATE leads SET stage=? WHERE id=?',[$stage,$id]);
+   go(($_POST['return_to']??'')==='board'?'?p=board':'?id='.$id,'Statut mis à jour.');
+  }
   if($action==='save'){
    $mail=emailField();
    $phone=field('phone',40);
@@ -104,4 +111,19 @@ if($_SERVER['REQUEST_METHOD']==='POST'){
 }
 if($id && $user && !$lead){http_response_code(404);$message='Fiche inaccessible.';}
 $page=$lead?'detail':($_GET['p']??'home');
-if(!in_array($page,['detail','home','leads','agenda','archive','users']) || ($page==='users'&&!$admin) || ($page==='detail'&&!$lead)) $page='home';
+if(!in_array($page,['detail','home','leads','board','agenda','archive','users']) || ($page==='users'&&!$admin) || ($page==='detail'&&!$lead)) $page='home';
+require __DIR__.'/lead_filters.php';
+if($user && $page==='leads' && ($_GET['export']??'')==='csv'){
+ [$from,$params,$order]=leadSelection($scope);
+ $sql='SELECT l.name,l.company,l.email,l.phone,l.source,l.stage,l.notes,l.created_at,u.name owner'.$from;
+ header('Content-Type: text/csv; charset=utf-8');
+ header('Content-Disposition: attachment; filename="sillage-leads.csv"');
+ echo "\xEF\xBB\xBF";
+ $out=fopen('php://output','w');
+ fputcsv($out,['Nom','Entreprise','E-mail','Téléphone','Source','Statut','Notes','Créé le','Responsable'],';','"','');
+ foreach(queryDB($sql.' ORDER BY '.$order,$params) as $row){
+  $row['stage']=$stages[$row['stage']];
+  fputcsv($out,array_values($row),';','"','');
+ }
+ fclose($out);exit;
+}

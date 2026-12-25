@@ -1,0 +1,66 @@
+.theme-toggle {
+  display:inline-flex; align-items:center; justify-content:center; gap:7px;
+  border:1px solid #d8e2e9; border-radius:9px; padding:10px 12px;
+  background:#fff; color:#43566a; font:inherit; font-weight:550;
+  transition:background .18s,border-color .18s;
+}
+.theme-toggle:hover { background:#edf3f7; color:#20354a; border-color:#b9cbd8; }
+.theme-toggle i { font-size:16px; }
+.login-theme { position:fixed; top:18px; right:18px; z-index:2; }
+html[data-theme="dark"] { color-scheme:dark; --line:#334352; --green:#158a76; --ink:#e1e9f0; --muted:#a8b8c8; }
+html[data-theme="dark"] body { background:#111b26; color:#dce5ed; }
+html[data-theme="dark"] aside { background:#172635; border-right:1px solid #2d3d4d; }
+html[data-theme="dark"] .box, html[data-theme="dark"] .pipeline-card,
+html[data-theme="dark"] .tour-dialog, html[data-theme="dark"] .ring div {
+  background:#1c2a38; color:#dce5ed; border-color:#344554; box-shadow:0 4px 16px #0002;
+}
+html[data-theme="dark"] .content header h1, html[data-theme="dark"] strong,
+html[data-theme="dark"] h1, html[data-theme="dark"] h2,
+html[data-theme="dark"] .pipeline-card > a, html[data-theme="dark"] td a,
+html[data-theme="dark"] .legend span { color:#e4edf5; }
+html[data-theme="dark"] p, html[data-theme="dark"] small, html[data-theme="dark"] time,
+html[data-theme="dark"] .legend a, html[data-theme="dark"] .metric,
+html[data-theme="dark"] table, html[data-theme="dark"] .event,
+html[data-theme="dark"] .day-heading { color:#aabccc; }
+html[data-theme="dark"] a { color:#71d5bc; }
+html[data-theme="dark"] aside nav a { color:#b9cad8; }
+html[data-theme="dark"] aside nav a.active, html[data-theme="dark"] aside nav a:hover { color:#f0faf7; }
+html[data-theme="dark"] input:not([type=checkbox],[type=hidden]),
+html[data-theme="dark"] select, html[data-theme="dark"] textarea,
+html[data-theme="dark"] .theme-toggle {
+  background:#162431; border-color:#405264; color:#e0eaf2;
+}
+html[data-theme="dark"] input::placeholder, html[data-theme="dark"] textarea::placeholder { color:#91a4b5; }
+html[data-theme="dark"] .theme-toggle:hover { background:#26394a; }
+html[data-theme="dark"] th { background:#223241; color:#b5c5d3; }
+html[data-theme="dark"] th, html[data-theme="dark"] td,
+html[data-theme="dark"] .event, html[data-theme="dark"] article { border-color:#334352; }
+html[data-theme="dark"] .pipeline-column { background:#182532; }
+html[data-theme="dark"] .stage-count { background:#304253; color:#e0eaf2; }
+html[data-theme="dark"] .week-strip a, html[data-theme="dark"] .filter-tabs a,
+html[data-theme="dark"] .overdue-link, html[data-theme="dark"] .next-action,
+html[data-theme="dark"] .account-stats div, html[data-theme="dark"] .role-badge,
+html[data-theme="dark"] .tour-restart, html[data-theme="dark"] .tour-mark {
+  background:#263d42; color:#a1dfce; border-color:#3b5558;
+}
+html[data-theme="dark"] .week-strip a.chosen, html[data-theme="dark"] .filter-tabs .selected {
+  background:#176957; color:#fff;
+}
+html[data-theme="dark"] .s0 { background:#253b58; color:#a5c7ff; }
+html[data-theme="dark"] .s1 { background:#3b3156; color:#d0b9ff; }
+html[data-theme="dark"] .s2 { background:#493b24; color:#f6ca83; }
+html[data-theme="dark"] .s3 { background:#21473e; color:#94e0c3; }
+html[data-theme="dark"] .s4 { background:#4c2e38; color:#ffafbc; }
+html[data-theme="dark"] .stage-dot.s0 { background:#5586ef; }
+html[data-theme="dark"] .stage-dot.s1 { background:#9272e5; }
+html[data-theme="dark"] .stage-dot.s2 { background:#efa63b; }
+html[data-theme="dark"] .stage-dot.s3 { background:#12a47d; }
+html[data-theme="dark"] .stage-dot.s4 { background:#eb7380; }
+html[data-theme="dark"] .login { background:#111b26; }
+html[data-theme="dark"] .welcome-banner { background:linear-gradient(120deg,#183549,#145448); }
+html[data-theme="dark"] .alert-info { background:#253b4d; border-color:#39536a; color:#d0e6f6; }
+html[data-theme="dark"] .tour-controls { border-color:#344554; }
+html[data-theme="dark"] .plain { color:#b2c3d1; }
+@media (max-width:700px) {
+  .theme-toggle { padding:8px; font-size:12px; }
+}

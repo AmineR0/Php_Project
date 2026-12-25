@@ -1,33 +1,39 @@
 # Sillage
 
-Application locale de gestion de leads en PHP 8.2 avec PDO, mbstring et Bootstrap. Les ressources sont incluses dans public/. Seul ce répertoire doit être exposé par le serveur.
+CRM local en PHP 8.2 avec PDO MySQL, mbstring et Bootstrap.
 
-## Démo SQLite
+## Démarrage MySQL sous Windows
 
-Depuis le dossier sillage, lancer les commandes suivantes. L’initialisation conserve les données existantes.
+La base créée pour ce projet est `sillage_crm_646fbe65` sur `127.0.0.1:3306`.
+Depuis ce dossier, lancez PowerShell et exécutez :
 
-```sh
-php setup.php --demo
-php -S 127.0.0.1:8765 -t public
+```powershell
+.\start-mysql.ps1
 ```
 
-Ouvrir http://127.0.0.1:8765/ et utiliser admin@example.test ou salma@example.test avec le mot de passe Sillage-demo1. Utiliser uniquement des données fictives avec ces comptes.
+Saisissez le mot de passe MySQL local du compte `root`. Pour utiliser un autre compte,
+indiquez `-DatabaseUser nom_du_compte`. Le mot de passe est demandé à chaque lancement.
+Ouvrez http://127.0.0.1:8767/ et gardez la fenêtre ouverte.
 
-## MySQL ou MariaDB
+Le script utilise `C:\xampp\php\php.exe`. Le paramètre `-Php` permet de choisir
+un autre exécutable PHP. `DB_DSN`, `DB_USER` et `DB_PASS` peuvent aussi être
+définis dans l’environnement pour un autre mode de lancement.
 
-Créer une base vide dédiée avec CREATE DATABASE sillage CHARACTER SET utf8mb4. Utiliser un compte autorisé sur cette base. Adapter le port au serveur local et définir DB_PASS et ADMIN_PASSWORD dans le terminal. Choisir au moins 12 caractères pour le mot de passe initial.
+## Fonctions
 
-```sh
-export DB_DSN='mysql:host=127.0.0.1;port=3306;dbname=sillage;charset=utf8mb4'
-export DB_USER=sillage
-php setup.php
-unset ADMIN_PASSWORD
-php -S 127.0.0.1:8765 -t public
-```
+- Tableau de bord avec indicateurs, répartition et acquisition sur 14 jours.
+- Pipeline par statut avec mise à jour depuis les cartes.
+- Création et modification des leads, archivage et restauration.
+- Recherche, tri, filtres, pagination et export CSV.
+- Agenda des relances et rendez-vous, historique des interactions.
+- Gestion des utilisateurs et affichage de leurs rôles.
+- Visite guidée adaptée à chaque page.
 
-Le compte initial est admin@example.test. Son adresse est modifiable dans Utilisateurs. Conserver les variables DB_DSN, DB_USER et DB_PASS à chaque lancement. Les bases SQLite et MySQL sont indépendantes.
+Les administrateurs voient tous les leads. Les commerciaux voient les leurs.
+Les dates utilisent Africa/Casablanca. La copie SQLite d’origine reste dans
+`data/demo.sqlite`. Elle est indépendante de MySQL.
 
-## Choix fonctionnels
+## Périmètre
 
-Les commerciaux voient uniquement leurs propres leads. Les administrateurs gèrent les comptes et réaffectent les leads. La désactivation ne change pas le responsable des fiches existantes. Les cinq statuts sont librement modifiables. Les archives sont en lecture seule et peuvent être restaurées. Les relances et rendez-vous ouverts figurent dans l’agenda. Les interactions sont enregistrées comme terminées. Les dates utilisent Africa/Casablanca.
-
+Les campagnes et envois automatisés, l’intégration à un CRM externe, l’application
+mobile native et la comptabilité restent hors périmètre.
