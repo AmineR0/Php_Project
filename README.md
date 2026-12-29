@@ -137,8 +137,10 @@ it, schedule a reminder or appointment, or complete an activity. Provide the
 lead ID (and activity ID when completing a follow-up). Ask it to open a lead
 search by name, company or status. Review each proposal and click
 **Confirmer** to save changes, or **Ouvrir les résultats** to open a search.
-Existing CRM permissions apply. The assistant does not automatically read
-your lead database; use the lead list to find IDs.
+The assistant receives a limited snapshot of leads and pending actions within
+the signed in user's existing access. Common questions about today, tomorrow,
+overdue actions and inactivity are filtered before the snapshot is sent.
+Results are limited to 60 leads and 40 pending actions.
 
 Each installation needs its own OpenRouter API key. Set the
 `OPENROUTER_API_KEY` environment variable before starting PHP, or place the key
@@ -147,8 +149,21 @@ from Git. Do not add the key to the repository.
 
 PHP needs the cURL extension. The default model is `openrouter/free`.
 Set `OPENROUTER_MODEL` to another OpenRouter model ID to change it.
-Chat messages are sent to OpenRouter to generate replies. Avoid entering
-confidential client information.
+Chat messages and the CRM snapshot are sent to OpenRouter to generate replies.
+Review your organization's data sharing requirements before enabling the assistant.
+
+## CRM tools
+
+- **Analyses** shows conversion, acquisition and team performance for a date range.
+- **Notifications** lists overdue actions and actions due within 24 hours.
+- **Recherche** searches leads, tags, custom fields and interactions.
+- **Import CSV** previews up to 500 rows and skips invalid or duplicate contacts.
+- **Pipeline** supports dragging cards between stages. The status menu also works on touch devices.
+- Lead details include manual priority, estimated value in MAD, tags and custom fields.
+- Administrators manage custom fields from the sidebar. Scores combine stage, priority and follow-up timing.
+- The sidebar can be collapsed on desktop. Theme and sidebar preferences are saved in the browser.
+
+Existing databases gain the additional tables on the next application start.
 
 ## Project scope
 

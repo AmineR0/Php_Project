@@ -17,8 +17,10 @@ function eventRow($a,$compact=false){
  <div><?=h($a['name'])?><small><?=h($types[$a['kind']].' · '.$a['detail'])?></small></div><i class="bi bi-chevron-right"></i></a><?php
 }
 $brand='<a class="brand" href="./"><i class="bi bi-layers-fill"></i> Sillage</a>';
-$nav=['home'=>['grid','Tableau de bord'],'leads'=>['people','Leads'],'board'=>['columns-gap','Pipeline'],'agenda'=>['calendar4-week','Agenda'],'archive'=>['archive','Archives']];
-if($admin)$nav['users']=['person-gear','Utilisateurs'];
+$nav=['home'=>['grid','Tableau de bord'],'leads'=>['people','Leads'],'board'=>['columns-gap','Pipeline'],'agenda'=>['calendar4-week','Agenda'],
+ 'notifications'=>['bell','Notifications'],'analytics'=>['graph-up','Analyses'],'search'=>['search','Recherche'],'import'=>['upload','Import CSV'],'archive'=>['archive','Archives']];
+if($admin){$nav['users']=['person-gear','Utilisateurs'];$nav['settings']=['sliders','Champs personnalisés'];}
+$noticeCount=(int)queryDB("SELECT COUNT(*) FROM activities a JOIN leads l ON l.id=a.lead_id WHERE $scope AND l.archived=0 AND a.done=0 AND a.scheduled<?",[date('Y-m-d H:i:s',strtotime('+24 hours'))])->fetchColumn();
 $home=$page==='home';
 $tourSteps=[
  ['.brand','Bienvenue dans Sillage','Votre espace de suivi commercial.'],
@@ -41,7 +43,7 @@ $tourSteps=[
 <!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Sillage · Gestion commerciale</title>
 <script src="theme.js"></script>
-<link rel="stylesheet" href="bootstrap.css"><link rel="stylesheet" href="icons.css"><link rel="stylesheet" href="style.css"><link rel="stylesheet" href="crm.css"><link rel="stylesheet" href="studio.css"><link rel="stylesheet" href="theme.css"></head><body data-page="<?=h($page)?>">
+<link rel="stylesheet" href="bootstrap.css"><link rel="stylesheet" href="icons.css"><link rel="stylesheet" href="style.css"><link rel="stylesheet" href="crm.css"><link rel="stylesheet" href="studio.css"><link rel="stylesheet" href="theme.css"><link rel="stylesheet" href="features.css"></head><body data-page="<?=h($page)?>">
 <?php if(!$user): ?>
 <button type="button" class="theme-toggle login-theme" aria-label="Changer le thème"><i class="bi bi-moon" aria-hidden="true"></i><span>Thème</span></button>
 <main class="login"><form class="box" method="post"><?=$brand?><?php postFields('login')?>
@@ -54,14 +56,15 @@ $tourSteps=[
 <small class="mt-4">Démo locale · admin@example.test<br>Mot de passe · Sillage-demo1</small>
 <?php endif?></form></main>
 <?php else:?>
-<aside><?=$brand?><nav aria-label="Navigation principale"><?php foreach($nav as $k=>[$icon,$title]):?>
-<a class="<?=($lead?'leads':$page)===$k?'active':''?>" href="?p=<?=$k?>"><i class="bi bi-<?=$icon?>"></i><?=$title?></a>
+<aside><?=$brand?><button type="button" class="sidebar-toggle" aria-label="Réduire le menu" aria-expanded="true"><i class="bi bi-layout-sidebar"></i><span>Réduire le menu</span></button><nav aria-label="Navigation principale"><?php foreach($nav as $k=>[$icon,$title]):?>
+<a class="<?=($lead?'leads':$page)===$k?'active':''?>" href="?p=<?=$k?>" title="<?=h($title)?>"><i class="bi bi-<?=$icon?>"></i><span class="nav-label"><?=$title?></span><?php if($k==='notifications' && $noticeCount):?><span class="notice-count"><?=$noticeCount?></span><?php endif?></a>
 <?php endforeach?></nav>
 <form method="post" class="profile"><?php postFields('logout')?><?=avatar($user['name'],3)?><div><?=h($user['name'])?><small><?=$admin?'Administrateur':'Commercial'?></small></div><button class="plain" title="Déconnexion" aria-label="Déconnexion"><i class="bi bi-box-arrow-right"></i></button></form></aside>
 <main class="content">
 <header><div><h1><?=h($lead?$lead['name']:$nav[$page][1])?></h1>
 <?php if($home):?><small><?=['Dimanche','Lundi','Mardi','Mercredi','Jeudi','Vendredi','Samedi'][date('w')].' '.date('d/m/Y')?></small><?php endif?></div>
-<div class="header-actions"><button type="button" class="theme-toggle" aria-label="Changer le thème"><i class="bi bi-moon" aria-hidden="true"></i><span>Thème</span></button>
+<div class="header-actions"><form class="quick-search" method="get"><input type="hidden" name="p" value="search"><input name="q" placeholder="Recherche globale" aria-label="Recherche globale" required><button aria-label="Rechercher"><i class="bi bi-search"></i></button></form>
+<button type="button" class="theme-toggle" aria-label="Changer le thème"><i class="bi bi-moon" aria-hidden="true"></i><span>Thème</span></button>
 <button type="button" class="button tour-restart"><i class="bi bi-compass"></i> Visite guidée</button>
 <?php if($lead):?><a href="?p=leads">← Les leads</a>
 <?php elseif($page!=='users' && !isset($_GET['new'])):?><a class="button new-lead" href="?p=leads&new=1"><i class="bi bi-plus-lg"></i> Nouveau lead</a><?php endif?></div></header>
@@ -73,16 +76,21 @@ $tourSteps=[
 <a href="?p=board" class="banner-link">Explorer le pipeline <i class="bi bi-arrow-right"></i></a></section>
 <?php endif?>
 <?php if($page==='board'):
- $boardRows=queryDB("SELECT l.id,l.name,l.company,l.stage,u.name owner FROM leads l JOIN users u ON u.id=l.owner_id WHERE $scope AND l.archived=0 ORDER BY l.id DESC")->fetchAll();
+ $boardRows=queryDB("SELECT l.id,l.name,l.company,l.stage,u.name owner,COALESCE(d.priority,0) priority,
+  (SELECT MAX(a.scheduled) FROM activities a WHERE a.lead_id=l.id AND a.done=1) last_contact,
+  (SELECT MIN(a.scheduled) FROM activities a WHERE a.lead_id=l.id AND a.done=0) next_action
+  FROM leads l JOIN users u ON u.id=l.owner_id LEFT JOIN lead_details d ON d.lead_id=l.id WHERE $scope AND l.archived=0 ORDER BY l.id DESC")->fetchAll();
  $columns=array_fill(0,count($stages),[]);
  foreach($boardRows as $row)$columns[$row['stage']][]=$row;
 ?>
+<p class="board-hint">Glissez une carte vers une colonne ou utilisez son menu de statut.</p>
 <section class="pipeline-board" aria-label="Pipeline commercial">
 <?php foreach($stages as $k=>$label):?><div class="pipeline-column">
 <h2><span class="stage-dot s<?=$k?>"></span><?=$label?> <span class="stage-count"><?=count($columns[$k])?></span></h2>
-<?php foreach($columns[$k] as $card):?><article class="pipeline-card">
+<?php foreach($columns[$k] as $card):?><article class="pipeline-card" draggable="true">
 <a href="?id=<?=$card['id']?>"><?=h($card['name'])?></a>
 <small><?=h($card['company']?:'Sans entreprise')?></small>
+<span class="score-badge">Score <?=crmScore($card['stage'],$card['priority'],$card['last_contact'],$card['next_action'])?> / 100</span>
 <div class="card-owner"><?=avatar($card['owner'],$card['id'])?> <?=h($card['owner'])?></div>
 <form method="post" action="?id=<?=$card['id']?>"><?php postFields('stage')?>
 <input type="hidden" name="return_to" value="board">
@@ -112,7 +120,7 @@ $tourSteps=[
   if(isset($days[$row['day']]))$days[$row['day']]=(int)$row['n'];
  $maxDay=max(1,...array_values($days));
 ?>
-<section class="box trend-panel"><h2>Acquisition des leads <small>14 derniers jours</small></h2>
+<section class="box trend-panel"><h2>Acquisition des leads <small>14 derniers jours</small> <a href="?p=analytics">Analyses →</a></h2>
 <div class="trend-bars"><?php foreach($days as $day=>$n):?>
 <div class="trend-day" title="<?=date('d/m',strtotime($day))?> · <?=$n?> lead(s)">
 <span><?=$n?></span><i style="height:<?=max(3,round(100*$n/$maxDay))?>%"></i>
@@ -159,7 +167,11 @@ $tourSteps=[
   $pages=max(1,(int)ceil($totalRows/20));
   $n=is_scalar($_GET['n']??null)?max(1,min($pages,(int)$_GET['n'])):1;
  }
- $rows=queryDB('SELECT l.*,u.name owner'.$from.' ORDER BY '.$order.($home?' LIMIT 5':' LIMIT 20 OFFSET '.(($n-1)*20)),$params)->fetchAll();
+ $rows=queryDB('SELECT l.*,u.name owner,
+  (SELECT priority FROM lead_details d WHERE d.lead_id=l.id) priority,
+  (SELECT tags FROM lead_details d WHERE d.lead_id=l.id) tags,
+  (SELECT MAX(a.scheduled) FROM activities a WHERE a.lead_id=l.id AND a.done=1) last_contact,
+  (SELECT MIN(a.scheduled) FROM activities a WHERE a.lead_id=l.id AND a.done=0) next_action'.$from.' ORDER BY '.$order.($home?' LIMIT 5':' LIMIT 20 OFFSET '.(($n-1)*20)),$params)->fetchAll();
 ?>
 <section class="box list lead-list">
 <?php if($home):?><h2>Leads récents <a href="?p=leads">Voir tout →</a></h2>
@@ -167,6 +179,7 @@ $tourSteps=[
 <form class="filters"><input type="hidden" name="p" value="<?=$page?>">
 <input name="q" placeholder="Nom, société, e-mail, téléphone, source" aria-label="Recherche" value="<?=h($filters['q'])?>">
 <select aria-label="Statut" name="stage"><option value="">Tous les statuts</option><?php options($stages,$filters['stage'])?></select>
+<input name="tag" aria-label="Tag" placeholder="Tag" value="<?=h($filters['tag'])?>">
 <?php if($admin):?><select aria-label="Responsable" name="owner"><option value="">Tous les responsables</option>
 <?php options(queryDB('SELECT id,name FROM users ORDER BY name')->fetchAll(PDO::FETCH_KEY_PAIR),$filters['owner'])?></select><?php endif?>
 <select aria-label="Tri" name="sort"><?php options(['recent'=>'Plus récents','old'=>'Plus anciens','name'=>'Nom A–Z','stage'=>'Statut'],$filters['sort'])?></select>
@@ -174,7 +187,8 @@ $tourSteps=[
 <?php if($page==='leads'):?><a class="button export" href="<?=h(listUrl('leads',$filters).'&export=csv')?>"><i class="bi bi-download"></i> CSV</a><?php endif?></form>
 <?php endif?>
 <div class="table-responsive"><table><thead><tr><th>Lead</th><th>Entreprise</th><th>Statut</th><th>Responsable</th><th>Création</th><th></th></tr></thead>
-<tbody><?php foreach($rows as $r):?><tr><td><a href="?id=<?=$r['id']?>"><?=avatar($r['name'],$r['id'])?> <?=h($r['name'])?></a></td>
+<tbody><?php foreach($rows as $r):?><tr><td><a href="?id=<?=$r['id']?>"><?=avatar($r['name'],$r['id'])?> <?=h($r['name'])?></a>
+<small>Score <?=crmScore($r['stage'],$r['priority'],$r['last_contact'],$r['next_action'])?> · <?=h($r['tags']??'')?></small></td>
 <td><?=h($r['company']?:'—')?></td><td><span class="pill s<?=$r['stage']?>"><?=$stages[$r['stage']]?></span></td>
 <td><?=h($r['owner'])?></td><td><?=date('d/m/Y',strtotime($r['created_at']))?></td><td><a aria-label="Ouvrir la fiche" href="?id=<?=$r['id']?>">›</a></td></tr><?php endforeach?></tbody></table></div>
 <?php if(!$rows):?><p class="empty-state">Aucun résultat.</p><?php endif?>
@@ -183,7 +197,8 @@ $tourSteps=[
 <span>Page <?=$n?> sur <?=$pages?></span>
 <?php if($n<$pages):?><a href="<?=h(listUrl($page,$filters,$n+1))?>">Suivant →</a><?php endif?></div><?php endif?>
 </section>
-<?php elseif(!$home && !in_array($page,['agenda','board'],true)):require __DIR__.'/forms.php';endif?>
+<?php elseif(!$home && !in_array($page,['agenda','board','analytics','notifications','search','import','settings'],true)):require __DIR__.'/forms.php';endif?>
+<?php require __DIR__.'/crm_pages.php';?>
 </main>
 <dialog class="tour-dialog" aria-labelledby="tour-title" aria-describedby="tour-copy"
  data-steps="<?=h(json_encode($tourSteps,JSON_UNESCAPED_UNICODE|JSON_HEX_TAG|JSON_HEX_APOS|JSON_HEX_AMP|JSON_HEX_QUOT))?>">
@@ -201,4 +216,5 @@ $tourSteps=[
 <label class="visually-hidden" for="chat-input">Message</label><textarea id="chat-input" maxlength="4000" required placeholder="Votre message…"></textarea>
 <button type="submit">Envoyer</button></form></section>
 <link rel="stylesheet" href="chat.css"><script src="chat.js" defer></script>
+<script src="crm-ui.js" defer></script>
 <?php endif?></body></html>

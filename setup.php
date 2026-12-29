@@ -15,6 +15,8 @@ $db->exec("CREATE TABLE IF NOT EXISTS activities(
  id $key, lead_id INT NOT NULL, author_id INT NOT NULL, kind INT NOT NULL,
  scheduled DATETIME NOT NULL, detail TEXT NOT NULL, context VARCHAR(150), done INT DEFAULT 0,
  FOREIGN KEY(lead_id) REFERENCES leads(id), FOREIGN KEY(author_id) REFERENCES users(id))");
+require __DIR__.'/crm_features.php';
+crmSchema();
 if(queryDB('SELECT COUNT(*) FROM users')->fetchColumn()) exit("Base déjà initialisée.\n");
 $db->beginTransaction();
 $demo=in_array('--demo',$argv,true);

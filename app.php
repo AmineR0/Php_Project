@@ -1,5 +1,8 @@
 <?php
 require __DIR__.'/db.php';
+require __DIR__.'/crm_features.php';
+require __DIR__.'/crm_actions.php';
+crmSchema();
 session_name('sillage');
 session_start(['cookie_httponly'=>true,'cookie_samesite'=>'Lax','use_strict_mode'=>true]);
 header('Cache-Control: no-store');
@@ -46,7 +49,7 @@ if($_SERVER['REQUEST_METHOD']==='POST'){
   if($action==='chat'){
    session_write_close();
    require __DIR__.'/chatbot.php';
-   chatbotReply();
+   chatbotReply($scope);
   }
   if($action==='user'){
    check($admin);
@@ -67,6 +70,7 @@ if($_SERVER['REQUEST_METHOD']==='POST'){
    }else queryDB('INSERT INTO users(name,email,admin,active,password_hash) VALUES(?,?,?,?,?)',[$name,$mail,$role,$active,password_hash($pwd,PASSWORD_DEFAULT)]);
    go('?p=users','Compte enregistré.');
   }
+  crmFeatureActions($action,$id,$lead,$scope,$admin,$user);
   if($id) check($lead);
   if($action==='set_archive'){
    check($lead);
@@ -112,6 +116,8 @@ if($_SERVER['REQUEST_METHOD']==='POST'){
    $owner=$admin?(int)field('owner'):$user['id'];
    check(queryDB('SELECT id FROM users WHERE id=? AND active=1',[$owner])->fetch(),'Choisissez un responsable actif.');
    $values=[field('name',120,true),field('company'),$mail,$phone,field('source'),field('notes',5000),$stage,$owner];
+   $duplicate=crmDuplicate($mail,$phone,$scope,$id);
+   check(!$duplicate || isset($_POST['allow_duplicate']),'Un contact avec cet e-mail ou téléphone existe déjà. Vérifiez la liste ou cochez la confirmation de doublon.');
    if($id) queryDB('UPDATE leads SET name=?,company=?,email=?,phone=?,source=?,notes=?,stage=?,owner_id=? WHERE id=?',[...$values,$id]);
    else{
     queryDB('INSERT INTO leads(name,company,email,phone,source,notes,stage,owner_id,created_at) VALUES(?,?,?,?,?,?,?,?,?)',[...$values,date('Y-m-d H:i:s')]);
@@ -138,7 +144,7 @@ if($_SERVER['REQUEST_METHOD']==='POST'){
 }
 if($id && $user && !$lead){http_response_code(404);$message='Fiche inaccessible.';}
 $page=$lead?'detail':($_GET['p']??'home');
-if(!in_array($page,['detail','home','leads','board','agenda','archive','users']) || ($page==='users'&&!$admin) || ($page==='detail'&&!$lead)) $page='home';
+if(!in_array($page,['detail','home','leads','board','agenda','archive','users','analytics','search','notifications','import','settings']) || (in_array($page,['users','settings'],true)&&!$admin) || ($page==='detail'&&!$lead)) $page='home';
 require __DIR__.'/lead_filters.php';
 if($user && $page==='leads' && ($_GET['export']??'')==='csv'){
  [$from,$params,$order]=leadSelection($scope);

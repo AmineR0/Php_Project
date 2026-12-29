@@ -58,8 +58,22 @@ inputField('Source','source',$data['source']??'');?>
 <?php options(queryDB('SELECT id,name FROM users WHERE active=1 OR id=? ORDER BY name',[$lead['owner_id']??0])->fetchAll(PDO::FETCH_KEY_PAIR),$_POST['owner']??$lead['owner_id']??$user['id'])?>
 </select></label><?php endif?>
 <label>Notes<textarea name="notes" maxlength="5000"><?=h($data['notes']??'')?></textarea></label>
+<label><input type="checkbox" name="allow_duplicate" value="1"> Confirmer si ce contact existe déjà</label>
 <?php if(!$locked):?><div class="actions"><button>Enregistrer le lead</button><a href="?p=leads">Annuler</a></div><?php endif?>
 </fieldset></form></section>
+<?php if($lead && !$locked):
+ $details=crmDetails($id);$custom=json_decode($details['custom_values']??'{}',true)?:[];
+ $stats=crmLeadStats($id); ?>
+<section class="box feature-panel"><h2>Priorité et informations</h2>
+<p class="score-badge">Score <?=crmScore($lead['stage'],$details['priority'],$stats['last_contact'],$stats['next_action'])?> / 100</p>
+<form method="post"><?php postFields('details')?>
+<label>Priorité manuelle <select name="priority"><?php options(['Faible','Normale','Haute'],$details['priority'])?></select></label>
+<label>Valeur estimée (MAD) <input type="number" name="amount" min="0" max="999999999999" step="0.01" value="<?=h($details['value_amount'])?>" required></label>
+<label>Tags, séparés par des virgules <input name="tags" maxlength="500" value="<?=h($details['tags'])?>" placeholder="Industrie, Rabat"></label>
+<?php foreach(queryDB('SELECT id,label FROM custom_fields ORDER BY id') as $f):
+ inputField($f['label'],'custom_'.$f['id'],$custom[$f['id']]??'','text',false,500);endforeach?>
+<button>Enregistrer les détails</button></form></section>
+<?php endif?>
 <?php if($lead):?><details class="mt-3"><summary><?=$locked?'Restaurer ce lead':'Supprimer ce lead (archiver)'?></summary><form method="post"><?php postFields('archive')?><p>L’historique sera conservé. Les leads archivés peuvent être restaurés depuis les archives.</p><button>Confirmer</button></form></details><?php endif?>
 </div>
 <?php if($lead):?><div>
