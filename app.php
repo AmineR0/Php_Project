@@ -43,6 +43,11 @@ if($_SERVER['REQUEST_METHOD']==='POST'){
   }
   if($action==='logout'){session_destroy();header('Location: ./');exit;}
   check($user);
+  if($action==='chat'){
+   session_write_close();
+   require __DIR__.'/chatbot.php';
+   chatbotReply();
+  }
   if($action==='user'){
    check($admin);
    $uid=(int)field('uid');

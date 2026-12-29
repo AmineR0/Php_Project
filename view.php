@@ -192,4 +192,13 @@ $tourSteps=[
 <h2 id="tour-title"></h2><p id="tour-copy" class="tour-copy"></p>
 <div class="tour-controls"><button type="button" class="tour-skip plain">Passer</button>
 <div><button type="button" class="tour-back plain">Précédent</button><button type="button" class="tour-next">Suivant</button></div></div></dialog>
-<script src="tour.js" defer></script><?php endif?></body></html>
+<script src="tour.js" defer></script>
+<button type="button" class="chat-launch" aria-expanded="false" aria-controls="chat-panel">✦ Assistant</button>
+<section class="chat-panel" id="chat-panel" hidden aria-label="Sillage assistant">
+<header><div><b>Sillage Assistant</b><small>OpenRouter</small></div><button type="button" class="chat-close" aria-label="Close">×</button></header>
+<div class="chat-log" role="log" aria-live="polite"><p class="chat-bubble">Bonjour ! Comment puis-je vous aider ?</p></div>
+<form class="chat-form" data-owner="<?=(int)$user['id']?>"><input type="hidden" name="token" value="<?=h($token)?>">
+<label class="visually-hidden" for="chat-input">Message</label><textarea id="chat-input" maxlength="4000" required placeholder="Votre message…"></textarea>
+<button type="submit">Envoyer</button></form></section>
+<link rel="stylesheet" href="chat.css"><script src="chat.js" defer></script>
+<?php endif?></body></html>
