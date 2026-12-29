@@ -25,7 +25,11 @@
     const allowed = {
       create: ['name','email','phone','company','stage'],
       stage: ['id','stage'],
-      schedule: ['id','kind','scheduled','detail']
+      schedule: ['id','kind','scheduled','detail'],
+      edit: ['id','name','company','email','phone','source','notes'],
+      archive: ['id','archived'],
+      done: ['id','aid'],
+      search: ['q','stage']
     }[type];
     if (!allowed) return;
     const fields = {};
@@ -33,16 +37,29 @@
       const value = proposal[key];
       if (typeof value === 'string' || typeof value === 'number') fields[key] = String(value).slice(0,3000);
     }
-    if (type !== 'create' && !/^[1-9]\d*$/.test(fields.id || '')) return;
+    if (!['create','search'].includes(type) && !/^[1-9]\d*$/.test(fields.id || '')) return;
     if (type === 'create' && !fields.name) return;
+    if (type === 'done' && !/^[1-9]\d*$/.test(fields.aid || '')) return;
+    if (type === 'archive' && !['0','1'].includes(fields.archived)) return;
     const card = document.createElement('div');
     card.className = 'chat-proposal';
     const title = document.createElement('b');
-    title.textContent = {create:'Créer un lead',stage:'Modifier le statut',schedule:'Planifier un suivi'}[type];
+    title.textContent = {create:'Créer un lead',stage:'Modifier le statut',schedule:'Planifier un suivi',edit:'Modifier un lead',archive:fields.archived === '1' ? 'Archiver un lead' : 'Restaurer un lead',done:'Terminer un suivi',search:'Rechercher des leads'}[type];
     card.append(title);
     const description = document.createElement('p');
     description.textContent = Object.entries(fields).map(([k,v]) => k + ': ' + v).join(' · ');
     card.append(description);
+    if (type === 'search') {
+      const link = document.createElement('a');
+      const params = new URLSearchParams({p:'leads'});
+      if (fields.q) params.set('q',fields.q);
+      if (fields.stage) params.set('stage',fields.stage);
+      link.href = location.pathname + '?' + params.toString();
+      link.textContent = 'Ouvrir les résultats';
+      card.append(link); log.append(card);
+      log.scrollTop = log.scrollHeight;
+      return;
+    }
     const submit = document.createElement('form');
     submit.method = 'post';
     submit.action = location.pathname + (type === 'create' ? '' : '?id=' + fields.id);
@@ -51,7 +68,7 @@
       el.type = 'hidden'; el.name = name; el.value = value; submit.append(el);
     }
     hidden('token', form.elements.token.value);
-    hidden('action', {create:'save',stage:'stage',schedule:'activity'}[type]);
+    hidden('action', {create:'save',stage:'stage',schedule:'activity',edit:'chat_edit',archive:'set_archive',done:'done'}[type]);
     for (const [key,value] of Object.entries(fields)) if (key !== 'id') hidden(key,value);
     if (type === 'create') {
       hidden('owner',form.dataset.owner);

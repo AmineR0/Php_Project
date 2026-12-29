@@ -68,11 +68,33 @@ if($_SERVER['REQUEST_METHOD']==='POST'){
    go('?p=users','Compte enregistré.');
   }
   if($id) check($lead);
+  if($action==='set_archive'){
+   check($lead);
+   $archived=field('archived');
+   check(in_array($archived,['0','1'],true),'État invalide.');
+   queryDB('UPDATE leads SET archived=? WHERE id=?',[(int)$archived,$id]);
+   go('?p=leads',$archived==='1'?'Lead archivé.':'Lead restauré.');
+  }
   if($action==='archive' && $lead){
    queryDB("UPDATE leads SET archived=1-archived WHERE id=?",[$id]);
    go('?p=leads',$lead['archived']?'Lead restauré.':'Lead archivé.');
   }
   check(!$lead || !$lead['archived']);
+  if($action==='chat_edit'){
+   check($lead);
+   $values=[];
+   foreach(['name'=>120,'company'=>120,'email'=>190,'phone'=>40,'source'=>120,'notes'=>5000] as $key=>$max){
+    if(array_key_exists($key,$_POST)) $values[$key]=$key==='email'?emailField():field($key,$max,$key==='name');
+   }
+   check(count($values)>0,'Aucune modification.');
+   $mail=$values['email']??$lead['email'];
+   $phone=$values['phone']??$lead['phone'];
+   check($mail!=='' || $phone!=='','Indiquez un téléphone ou une adresse e-mail.');
+   check($phone==='' || preg_match('/^[+0-9 ().-]+$/',$phone) && strlen(preg_replace('/\D/','',$phone))>=6,'Téléphone invalide.');
+   $sets=array_map(fn($key)=>$key.'=?',array_keys($values));
+   queryDB('UPDATE leads SET '.implode(',',$sets).' WHERE id=?',[...array_values($values),$id]);
+   go('?id='.$id,'Lead enregistré.');
+  }
   if($action==='stage'){
    check($lead);
    $stage=field('stage');

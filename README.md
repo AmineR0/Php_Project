@@ -132,10 +132,13 @@ The Windows MySQL launcher always selects MySQL.
 ## AI assistant
 
 Sillage Assistant uses OpenRouter. Open **✦ Assistant** after signing in.
-You can ask it to draft a lead, change a lead status by ID, or schedule a
-reminder or appointment by ID. Review the proposed details and click
-**Confirmer** to save. Existing CRM permissions apply. The assistant does not
-automatically read your lead database.
+You can ask it to create or edit a lead, change its status, archive or restore
+it, schedule a reminder or appointment, or complete an activity. Provide the
+lead ID (and activity ID when completing a follow-up). Ask it to open a lead
+search by name, company or status. Review each proposal and click
+**Confirmer** to save changes, or **Ouvrir les résultats** to open a search.
+Existing CRM permissions apply. The assistant does not automatically read
+your lead database; use the lead list to find IDs.
 
 Each installation needs its own OpenRouter API key. Set the
 `OPENROUTER_API_KEY` environment variable before starting PHP, or place the key
