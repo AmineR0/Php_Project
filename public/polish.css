@@ -1,0 +1,33 @@
+/* Responsive, keyboard-accessible finishing touches for the existing Sillage design. */
+:where(a,button,input,select,textarea,summary):focus-visible {
+  outline: 3px solid #0ba88a; outline-offset: 3px;
+}
+.skip-link { position: fixed; top: 12px; left: 12px; z-index: 2000; background: var(--green); color: white; padding: 12px 16px; border-radius: 8px; transform: translateY(-150%); }
+.skip-link:focus { transform: translateY(0); color: white; }
+.dashboard-insights { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 18px; margin-bottom: 20px; }
+.insight { display: flex; flex-direction: column; gap: 5px; color: var(--ink); padding: 17px 20px; }
+.insight b { font-size: 25px; font-weight: 700; color: var(--accent); line-height: 1.25; }
+.insight span { font-weight: 600; }
+.insight small { font-size: 12px; color: var(--muted); }
+html[data-theme="dark"] .insight b { color: #58d5bb; }
+aside nav { flex-shrink: 0; }
+.content > header { flex-wrap: wrap; }
+.header-actions { min-width: 0; }
+.week-strip a span .week-action-label { display: inline; }
+@media (max-width: 1100px) {
+  aside nav { width: 100%; overflow-x: auto; order: 3; scrollbar-width: thin; white-space: nowrap; }
+  aside nav a { flex-shrink: 0; }
+}
+@media (max-width: 650px) {
+  .content > header { align-items: flex-start; gap: 12px; }
+  .header-actions { width: 100%; justify-content: flex-start; }
+  .header-actions .quick-search { flex-basis: 100%; }
+  .dashboard-insights { gap: 8px; }
+  .dashboard-insights .insight { padding: 12px 9px; }
+  .insight b { font-size: 20px; }
+  .insight span, .insight small { font-size: 11px; }
+  .week-strip a span { font-size: 11px; }
+  .week-strip a .week-action-label { display: none; }
+  .quick-stage label { min-width: 120px; }
+}
+@media (max-width: 360px) { .dashboard-insights { grid-template-columns: 1fr; } }

@@ -51,16 +51,16 @@ function crmFeatureActions($action,$id,$lead,$scope,$admin,$user) {
    $r=[];
    foreach($keys as $i=>$key) if($key!=='') $r[$key]=trim((string)($line[$i]??''));
    $name=$r['name']??'';$email=mb_strtolower($r['email']??'');$phone=$r['phone']??'';
-   $finger=$email!==''?'e:'.$email:'p:'.preg_replace('/[^0-9]/','',$phone);
+   $fingers=array_filter([$email!==''?'e:'.$email:null,$phone!==''?'p:'.preg_replace('/[^0-9]/','',$phone):null]);
    if($name==='' || mb_strlen($name)>120 || (!$email && !$phone) ||
       ($email!=='' && (!filter_var($email,FILTER_VALIDATE_EMAIL)||strlen($email)>190)) ||
       ($phone!=='' && (strlen($phone)>40 || !preg_match('/^[+0-9 ().-]+$/',$phone) || strlen(preg_replace('/\D/','',$phone))<6)) ||
-      isset($seen[$finger]) || crmDuplicate($email,$phone,$scope)){ $skipped++;continue; }
+      array_intersect($fingers,array_keys($seen)) || crmDuplicate($email,$phone,$scope)){ $skipped++;continue; }
    $stage=$r['stage']??'0';
    $stageKey=array_search(mb_strtolower($stage),array_map('mb_strtolower',$stages),true);
    if($stageKey!==false) $stage=(string)$stageKey;
    if(!isset($stages[$stage])) $stage='0';
-   $seen[$finger]=true;
+   foreach($fingers as $finger) $seen[$finger]=true;
    $rows[]=[ $name,mb_substr($r['company']??'',0,120),$email,$phone,mb_substr($r['source']??'',0,120),mb_substr($r['notes']??'',0,5000),(int)$stage ];
   }
   fclose($stream);

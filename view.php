@@ -20,7 +20,7 @@ $brand='<a class="brand" href="./"><i class="bi bi-layers-fill"></i> Sillage</a>
 $nav=['home'=>['grid','Tableau de bord'],'leads'=>['people','Leads'],'board'=>['columns-gap','Pipeline'],'agenda'=>['calendar4-week','Agenda'],
  'notifications'=>['bell','Notifications'],'analytics'=>['graph-up','Analyses'],'search'=>['search','Recherche'],'import'=>['upload','Import CSV'],'archive'=>['archive','Archives']];
 if($admin){$nav['users']=['person-gear','Utilisateurs'];$nav['settings']=['sliders','Champs personnalisés'];}
-$noticeCount=(int)queryDB("SELECT COUNT(*) FROM activities a JOIN leads l ON l.id=a.lead_id WHERE $scope AND l.archived=0 AND a.done=0 AND a.scheduled<?",[date('Y-m-d H:i:s',strtotime('+24 hours'))])->fetchColumn();
+$noticeCount=$user?(int)queryDB("SELECT COUNT(*) FROM activities a JOIN leads l ON l.id=a.lead_id WHERE $scope AND l.archived=0 AND a.done=0 AND a.scheduled<?",[date('Y-m-d H:i:s',strtotime('+24 hours'))])->fetchColumn():0;
 $home=$page==='home';
 $tourSteps=[
  ['.brand','Bienvenue dans Sillage','Votre espace de suivi commercial.'],
@@ -43,7 +43,7 @@ $tourSteps=[
 <!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Sillage · Gestion commerciale</title>
 <script src="theme.js"></script>
-<link rel="stylesheet" href="bootstrap.css"><link rel="stylesheet" href="icons.css"><link rel="stylesheet" href="style.css"><link rel="stylesheet" href="crm.css"><link rel="stylesheet" href="studio.css"><link rel="stylesheet" href="theme.css"><link rel="stylesheet" href="features.css"></head><body data-page="<?=h($page)?>">
+<link rel="stylesheet" href="bootstrap.css"><link rel="stylesheet" href="icons.css"><link rel="stylesheet" href="style.css"><link rel="stylesheet" href="crm.css"><link rel="stylesheet" href="studio.css"><link rel="stylesheet" href="theme.css"><link rel="stylesheet" href="features.css"><link rel="stylesheet" href="polish.css"></head><body data-page="<?=h($page)?>">
 <?php if(!$user): ?>
 <button type="button" class="theme-toggle login-theme" aria-label="Changer le thème"><i class="bi bi-moon" aria-hidden="true"></i><span>Thème</span></button>
 <main class="login"><form class="box" method="post"><?=$brand?><?php postFields('login')?>
@@ -56,11 +56,11 @@ $tourSteps=[
 <small class="mt-4">Démo locale · admin@example.test<br>Mot de passe · Sillage-demo1</small>
 <?php endif?></form></main>
 <?php else:?>
-<aside><?=$brand?><button type="button" class="sidebar-toggle" aria-label="Réduire le menu" aria-expanded="true"><i class="bi bi-layout-sidebar"></i><span>Réduire le menu</span></button><nav aria-label="Navigation principale"><?php foreach($nav as $k=>[$icon,$title]):?>
-<a class="<?=($lead?'leads':$page)===$k?'active':''?>" href="?p=<?=$k?>" title="<?=h($title)?>"><i class="bi bi-<?=$icon?>"></i><span class="nav-label"><?=$title?></span><?php if($k==='notifications' && $noticeCount):?><span class="notice-count"><?=$noticeCount?></span><?php endif?></a>
+<a class="skip-link" href="#main-content">Aller au contenu</a><aside><?=$brand?><button type="button" class="sidebar-toggle" aria-label="Réduire le menu" aria-expanded="true"><i class="bi bi-layout-sidebar"></i><span>Réduire le menu</span></button><nav aria-label="Navigation principale"><?php foreach($nav as $k=>[$icon,$title]):?>
+<a class="<?=($lead?'leads':$page)===$k?'active':''?>" <?=($lead?'leads':$page)===$k?'aria-current="page"':''?> href="?p=<?=$k?>" title="<?=h($title)?>"><i class="bi bi-<?=$icon?>"></i><span class="nav-label"><?=$title?></span><?php if($k==='notifications' && $noticeCount):?><span class="notice-count"><?=$noticeCount?></span><?php endif?></a>
 <?php endforeach?></nav>
 <form method="post" class="profile"><?php postFields('logout')?><?=avatar($user['name'],3)?><div><?=h($user['name'])?><small><?=$admin?'Administrateur':'Commercial'?></small></div><button class="plain" title="Déconnexion" aria-label="Déconnexion"><i class="bi bi-box-arrow-right"></i></button></form></aside>
-<main class="content">
+<main class="content" id="main-content">
 <header><div><h1><?=h($lead?$lead['name']:$nav[$page][1])?></h1>
 <?php if($home):?><small><?=['Dimanche','Lundi','Mardi','Mercredi','Jeudi','Vendredi','Samedi'][date('w')].' '.date('d/m/Y')?></small><?php endif?></div>
 <div class="header-actions"><form class="quick-search" method="get"><input type="hidden" name="p" value="search"><input name="q" placeholder="Recherche globale" aria-label="Recherche globale" required><button aria-label="Rechercher"><i class="bi bi-search"></i></button></form>
@@ -101,9 +101,17 @@ $tourSteps=[
 </section>
 <?php endif?>
 <?php if($home || $page==='agenda'):
- $pending=queryDB("SELECT a.*,l.name FROM activities a JOIN leads l ON l.id=a.lead_id WHERE $scope AND l.archived=0 AND a.done=0 ORDER BY scheduled")->fetchAll();
- $today=array_values(array_filter($pending,fn($a)=>substr($a['scheduled'],0,10)===date('Y-m-d')));
- $overdue=array_values(array_filter($pending,fn($a)=>$a['scheduled']<date('Y-m-d H:i:s')));
+ $pendingFrom=" FROM activities a JOIN leads l ON l.id=a.lead_id WHERE $scope AND l.archived=0 AND a.done=0";
+ if($home){
+  $todayArgs=[date('Y-m-d 00:00:00'),date('Y-m-d 00:00:00',strtotime('tomorrow'))];
+  $todayCount=(int)queryDB('SELECT COUNT(*)'.$pendingFrom.' AND a.scheduled>=? AND a.scheduled<?',$todayArgs)->fetchColumn();
+  $overdueCount=(int)queryDB('SELECT COUNT(*)'.$pendingFrom.' AND a.scheduled<?',[date('Y-m-d H:i:s')])->fetchColumn();
+  $today=queryDB('SELECT a.*,l.name'.$pendingFrom.' AND a.scheduled>=? AND a.scheduled<? ORDER BY a.scheduled LIMIT 8',$todayArgs)->fetchAll();
+ }else{
+  $pending=queryDB('SELECT a.*,l.name'.$pendingFrom.' ORDER BY a.scheduled')->fetchAll();
+  $today=array_values(array_filter($pending,fn($a)=>substr($a['scheduled'],0,10)===date('Y-m-d')));
+  $overdue=array_values(array_filter($pending,fn($a)=>$a['scheduled']<date('Y-m-d H:i:s')));
+ }
  if($home):
  $counts=array_fill(0,count($stages),0);
  foreach(queryDB("SELECT stage,COUNT(*) n FROM leads l WHERE $scope AND archived=0 GROUP BY stage") as $row)$counts[$row['stage']]=$row['n'];
@@ -120,6 +128,7 @@ $tourSteps=[
   if(isset($days[$row['day']]))$days[$row['day']]=(int)$row['n'];
  $maxDay=max(1,...array_values($days));
 ?>
+<div class="dashboard-insights"><a class="box insight" href="?p=analytics"><span>Taux de conversion</span><b><?=$total?round(100*$counts[3]/$total,1):0?> %</b><small>Parmi les leads actifs</small></a><a class="box insight" href="?p=agenda&when=overdue"><span>Relances en retard</span><b><?=$overdueCount?></b><small>Actions à traiter</small></a><a class="box insight" href="?p=agenda&when=today"><span>Actions aujourd’hui</span><b><?=$todayCount?></b><small>Relances et rendez-vous</small></a></div>
 <section class="box trend-panel"><h2>Acquisition des leads <small>14 derniers jours</small> <a href="?p=analytics">Analyses →</a></h2>
 <div class="trend-bars"><?php foreach($days as $day=>$n):?>
 <div class="trend-day" title="<?=date('d/m',strtotime($day))?> · <?=$n?> lead(s)">
@@ -130,7 +139,8 @@ $tourSteps=[
 <div class="legend"><?php foreach($stages as $k=>$stage):?><a href="?p=leads&stage=<?=$k?>"><b style="background:<?=$colors[$k]?>"></b><?=$stage?><span><?=$counts[$k]?></span></a><?php endforeach?></div></div></section>
 <section class="box dashboard-today"><h2>Aujourd’hui <a href="?p=agenda">Agenda →</a></h2>
 <?php if(!$today):?><p>Aucune action prévue aujourd’hui.</p><?php endif;foreach($today as $a)eventRow($a,true)?>
-<a class="overdue-link" href="?p=agenda&when=overdue"><?=$overdue?count($overdue).' action(s) en retard':'Aucune action en retard'?> →</a></section></div>
+<?php if($todayCount>count($today)):?><a href="?p=agenda&when=today">Voir les <?=$todayCount?> actions →</a><?php endif?>
+<a class="overdue-link" href="?p=agenda&when=overdue"><?=$overdueCount?$overdueCount.' action(s) en retard':'Aucune action en retard'?> →</a></section></div>
 <?php else:
  $when=is_string($_GET['when']??null)?$_GET['when']:'all';
  if(!in_array($when,['all','overdue','today','upcoming','day'],true))$when='all';
@@ -150,7 +160,7 @@ $tourSteps=[
 <div class="week-strip"><?php foreach(['Lun','Mar','Mer','Jeu','Ven','Sam','Dim'] as $i=>$label):
  $day=$monday->modify("+$i days")->format('Y-m-d');$number=$weekCounts[$day]??0;?>
 <a class="<?=$when==='day' && $day===$selectedDay?'chosen':''?> <?=$day===date('Y-m-d')?'is-today':''?>" href="?p=agenda&when=day&date=<?=$day?>">
-<small><?=$label?></small><b><?=substr($day,-2)?></b><span><?=$number?> action(s)</span></a><?php endforeach?></div>
+<small><?=$label?></small><b><?=substr($day,-2)?></b><span aria-label="<?=$number?> action(s)"><?=$number?> <span class="week-action-label">action(s)</span></span></a><?php endforeach?></div>
 <div class="filter-tabs"><?php foreach(['all'=>'Toutes','overdue'=>'En retard','today'=>'Aujourd’hui','upcoming'=>'À venir'] as $k=>$label):?>
 <a class="<?=$when===$k?'selected':''?>" href="?p=agenda&when=<?=$k?>"><?=$label?></a><?php endforeach?></div>
 <?php if($when==='day'):?><p>Actions du <?=h($anchor->format('d/m/Y'))?></p><?php endif?>

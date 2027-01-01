@@ -1,0 +1,35 @@
+name: Sillage quality checks
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        php: ['8.2', '8.3']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          extensions: pdo_sqlite, pdo_mysql, mbstring, curl
+          coverage: none
+      - name: PHP and JavaScript syntax
+        run: |
+          find . -name '*.php' -print0 | xargs -0 -n1 php -l
+          for file in public/*.js; do node --check "$file"; done
+      - name: Unit checks
+        run: php tests/unit.php
+      - name: Create isolated SQLite demo and test HTTP workflows
+        env:
+          DB_DSN: sqlite:${{ runner.temp }}/sillage-test.sqlite
+        run: |
+          php setup.php --demo
+          php -S 127.0.0.1:8767 -t public > "$RUNNER_TEMP/sillage.log" 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          for i in {1..20}; do curl --fail --silent http://127.0.0.1:8767/ >/dev/null && break; sleep 1; done
+          python3 tests/smoke.py || { cat "$RUNNER_TEMP/sillage.log"; exit 1; }

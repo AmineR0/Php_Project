@@ -17,10 +17,11 @@ $db->exec("CREATE TABLE IF NOT EXISTS activities(
  FOREIGN KEY(lead_id) REFERENCES leads(id), FOREIGN KEY(author_id) REFERENCES users(id))");
 require __DIR__.'/crm_features.php';
 crmSchema();
+crmIndexes();
 if(queryDB('SELECT COUNT(*) FROM users')->fetchColumn()) exit("Base déjà initialisée.\n");
-$db->beginTransaction();
 $demo=in_array('--demo',$argv,true);
-if(!$demo && strlen(getenv('ADMIN_PASSWORD')?:'')<12) exit("Définissez ADMIN_PASSWORD (12 caractères minimum).\n");
+if(!$demo && (strlen(getenv('ADMIN_PASSWORD')?:'')<12 || strlen(getenv('ADMIN_PASSWORD')?:'')>72)){fwrite(STDERR,"Définissez ADMIN_PASSWORD (12 à 72 caractères).\n");exit(1);}
+$db->beginTransaction();
 foreach(['Amine Rifai','Salma Idrissi'] as $i=>$name){
  queryDB('INSERT INTO users(name,email,password_hash,admin) VALUES(?,?,?,?)',
  [$name,$i?'salma@example.test':'admin@example.test',password_hash($demo?'Sillage-demo1':getenv('ADMIN_PASSWORD'),PASSWORD_DEFAULT),1-$i]);

@@ -28,12 +28,6 @@ Administrators can see all leads. Commercial users see their own leads.
 
 Open PowerShell in the folder containing `start-mysql.ps1`, `app.php` and `public`.
 
-For the existing project on this computer, use
-
-```powershell
-Set-Location "C:\Users\azert\Documents\projets\MonP\projet.php\Php_Project"
-```
-
 ### 3. Start Sillage
 
 Make sure MySQL is running, then run
@@ -171,3 +165,84 @@ The app covers local lead management, users, reminders, appointments, interactio
 history and simple dashboard metrics. External CRM integrations, automated
 marketing, automatic SMS or email, native mobile apps and accounting are outside
 the current scope.
+
+## Démarrage rapide — macOS / Linux (démo)
+
+Depuis la racine du projet, avec PHP 8.2+ et les extensions `pdo_sqlite` et
+`mbstring` installées :
+
+```sh
+# macOS, si PHP n'est pas déjà installé : brew install php
+sh start.sh
+```
+
+Ouvrez http://127.0.0.1:8767/. Le script crée une base SQLite locale avec des
+données fictives, puis démarre le serveur. Il conserve les données lors des
+démarrages suivants. Utilisez `admin@example.test` ou `salma@example.test`
+avec le mot de passe de démonstration `Sillage-demo1`. Pour changer le port,
+utilisez `PORT=8768 sh start.sh`. Le mode démo ne doit pas être exposé sur Internet.
+
+## Architecture technique
+
+```text
+Navigateur
+  └── public/index.php  (point d'entrée HTTP)
+        ├── security.php       (en-têtes, session, CSRF, export CSV)
+        ├── app.php            (requêtes, authentification, autorisations)
+        │     ├── db.php       (PDO, requêtes préparées)
+        │     ├── crm_actions.php / crm_features.php
+        │     ├── lead_filters.php
+        │     └── chatbot.php  (OpenRouter, optionnel)
+        └── view.php           (HTML)
+              ├── forms.php / crm_pages.php
+              └── public/      (CSS et JavaScript)
+```
+
+Le modèle relationnel contient cinq tables :
+
+| Table | Fonction |
+| --- | --- |
+| users | Comptes, rôle administrateur, état actif |
+| leads | Prospects, propriétaire, étape commerciale et archivage |
+| activities | Relances, rendez-vous et historique liés à un lead |
+| lead_details | Priorité, valeur estimée, tags et valeurs personnalisées |
+| custom_fields | Définitions des champs personnalisés |
+
+Un utilisateur possède plusieurs leads ; un lead possède plusieurs activités
+et zéro ou une ligne de détails. Les requêtes sont filtrées selon le rôle :
+administrateur = tous les leads ; commercial = uniquement les siens.
+Les index sont créés par `php setup.php` (y compris pour une base déjà initialisée).
+La base peut être migrée sans supprimer ses données.
+
+## Validation et démonstration
+
+```sh
+php tests/unit.php
+find . -name '*.php' -exec php -l {} \;
+```
+
+Les tests HTTP utilisent une base de démonstration **distincte** et Python 3.
+Ne les lancez pas contre votre base réelle : ils créent, modifient, archivent et
+restaurent un prospect. GitHub Actions lance les vérifications sous PHP 8.2 et
+8.3, avec vérification JavaScript, tests unitaires et contrôle des workflows CRM.
+
+Parcours conseillé pour la soutenance :
+
+1. Se connecter en administrateur et présenter les indicateurs.
+2. Créer un lead avec un e-mail, puis changer son statut depuis le pipeline.
+3. Enregistrer une relance dans la fiche et consulter l'agenda.
+4. Rechercher le prospect et exporter la sélection en CSV.
+5. Consulter les analyses et montrer qu'un commercial ne voit que ses propres leads.
+6. Montrer l'assistant si une clé OpenRouter de démonstration est configurée.
+
+## Sécurité et limites
+
+Les mots de passe sont hachés, les requêtes utilisent PDO, les formulaires
+vérifient un jeton CSRF et les sorties HTML sont échappées. Les sessions
+expirent après 30 minutes d'inactivité et les exports CSV neutralisent les
+formules. Une limitation locale des tentatives de connexion est appliquée
+à la session. Pour une exposition publique réelle, prévoir HTTPS, une limitation
+des tentatives côté serveur indépendante des cookies, une stratégie de sauvegarde,
+une surveillance et un audit de sécurité. L'assistant optionnel envoie des données
+à OpenRouter : n'utilisez que des données fictives lors de la soutenance.
+Toute ancienne clé accidentellement versionnée doit être révoquée chez le fournisseur.

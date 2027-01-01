@@ -1,3 +1,9 @@
 data/
 node_modules/
 
+# Local credentials and generated artifacts
+.env
+.env.*
+*.sqlite
+*.sqlite3
+__pycache__/

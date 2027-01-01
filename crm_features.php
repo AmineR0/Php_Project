@@ -9,6 +9,33 @@ function crmSchema() {
  $db->exec("CREATE TABLE IF NOT EXISTS custom_fields(
   id $key, label VARCHAR(120) NOT NULL UNIQUE)");
 }
+// Avoid running DDL for every normal web request; upgrade older installations on demand.
+function crmEnsureSchema() {
+ try {
+  queryDB('SELECT lead_id FROM lead_details LIMIT 0');
+  queryDB('SELECT id FROM custom_fields LIMIT 0');
+ } catch (PDOException $e) {
+  // Only missing-table errors should trigger an upgrade.
+  if ($e->getCode()!=='42S02' && !($e->getCode()==='HY000' && str_contains($e->getMessage(),'no such table'))) throw $e;
+  crmSchema();
+ }
+}
+function crmIndexes() {
+ global $db,$sqlite;
+ $indexes=[
+  'idx_leads_owner_archive'=>['leads','owner_id,archived,stage'],
+  'idx_leads_archive_stage'=>['leads','archived,stage'],
+  'idx_leads_created'=>['leads','created_at'],
+  'idx_leads_email'=>['leads','email'],
+  'idx_activities_lead_done_date'=>['activities','lead_id,done,scheduled'],
+  'idx_activities_pending_date'=>['activities','done,scheduled'],
+ ];
+ foreach($indexes as $name=>[$table,$columns]){
+  if($sqlite){$db->exec("CREATE INDEX IF NOT EXISTS $name ON $table($columns)");continue;}
+  if(!queryDB('SELECT 1 FROM information_schema.statistics WHERE table_schema=DATABASE() AND table_name=? AND index_name=?',[$table,$name])->fetchColumn())
+   $db->exec("CREATE INDEX $name ON $table($columns)");
+ }
+}
 function crmTags($text) {
  $tags=[];
  foreach(explode(',',(string)$text) as $tag){
@@ -27,6 +54,7 @@ function crmScore($stage,$priority,$lastContact,$nextAction) {
  return min(100,$score);
 }
 function crmDuplicate($email,$phone,$scope,$exclude=0) {
+ $email=(string)$email;
  $digits=preg_replace('/[^0-9]/','',(string)$phone);
  $conditions=[];$args=[$exclude];
  if($email!==''){ $conditions[]='LOWER(l.email)=?';$args[]=mb_strtolower($email); }

@@ -22,7 +22,7 @@
   function proposalCard(proposal) {
     if (!proposal || typeof proposal !== 'object') return;
     const type = proposal.type;
-    const allowed = {
+    const allowedMap = {
       create: ['name','email','phone','company','stage'],
       stage: ['id','stage'],
       schedule: ['id','kind','scheduled','detail'],
@@ -30,8 +30,9 @@
       archive: ['id','archived'],
       done: ['id','aid'],
       search: ['q','stage']
-    }[type];
-    if (!allowed) return;
+    };
+    if (!Object.hasOwn(allowedMap,type)) return;
+    const allowed = allowedMap[type];
     const fields = {};
     for (const key of allowed) {
       const value = proposal[key];
@@ -53,7 +54,7 @@
       const link = document.createElement('a');
       const params = new URLSearchParams({p:'leads'});
       if (fields.q) params.set('q',fields.q);
-      if (fields.stage) params.set('stage',fields.stage);
+      if (Object.hasOwn(fields,'stage')) params.set('stage',fields.stage);
       link.href = location.pathname + '?' + params.toString();
       link.textContent = 'Ouvrir les résultats';
       card.append(link); log.append(card);
