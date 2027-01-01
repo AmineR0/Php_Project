@@ -216,10 +216,11 @@ $tourSteps=[
 <script src="tour.js" defer></script>
 
 <section class="chat-panel" id="chat-panel" hidden aria-label="Sillage assistant">
-<header><div><b>Sillage Assistant</b><small>OpenRouter</small></div><button type="button" class="chat-close" aria-label="Fermer">×</button></header>
+<header><div><b>Sillage Assistant</b><small class="chat-mode">Assistant CRM</small></div><div class="chat-header-actions"><button type="button" class="chat-clear secondary-button" title="Nouvelle conversation" aria-label="Nouvelle conversation"><i class="bi bi-plus-lg" aria-hidden="true"></i></button><button type="button" class="chat-close" aria-label="Fermer">×</button></div></header>
 <div class="chat-log" role="log" aria-live="polite"><p class="chat-bubble">Bonjour ! Comment puis-je vous aider ?</p></div>
-<form class="chat-form" data-owner="<?=(int)$user['id']?>"><input type="hidden" name="token" value="<?=h($token)?>">
-<label class="visually-hidden" for="chat-input">Message</label><textarea id="chat-input" maxlength="4000" required placeholder="Votre message…"></textarea>
+<p class="chat-status" role="status"></p>
+<form class="chat-form" data-lead-id="<?= $lead?(int)$lead['id']:0 ?>"><input type="hidden" name="token" value="<?=h($token)?>">
+<label class="visually-hidden" for="chat-input">Message</label><textarea id="chat-input" maxlength="4000" required placeholder="Demandez une action ou une information…"></textarea>
 <button type="submit">Envoyer</button></form></section>
 <script src="chat.js" defer></script>
 <script src="crm-ui.js" defer></script>

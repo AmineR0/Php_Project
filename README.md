@@ -123,28 +123,58 @@ The Windows MySQL launcher always selects MySQL.
 | Old styles appear | Refresh the page with `Ctrl+F5`. |
 | Login does not work | Check whether you are using the Sillage account for the selected database. |
 
-## AI assistant
+## Sillage Assistant / Copilot
 
-Sillage Assistant uses OpenRouter. Open **✦ Assistant** after signing in.
-You can ask it to create or edit a lead, change its status, archive or restore
-it, schedule a reminder or appointment, or complete an activity. Provide the
-lead ID (and activity ID when completing a follow-up). Ask it to open a lead
-search by name, company or status. Review each proposal and click
-**Confirmer** to save changes, or **Ouvrir les résultats** to open a search.
-The assistant receives a limited snapshot of leads and pending actions within
-the signed in user's existing access. Common questions about today, tomorrow,
-overdue actions and inactivity are filtered before the snapshot is sent.
-Results are limited to 60 leads and 40 pending actions.
+Open **Assistant** from the header. Chat history stays available across page
+navigation during the signed-in session. The assistant can search and analyze
+actual CRM data, open CRM pages, propose up to 10 modifications in one batch
+(create/edit leads, change status, reassign, archive/restore, update priority,
+value, tags and custom fields, schedule/edit/complete/reopen follow-ups).
+Administrators can also manage custom-field definitions and user accounts.
+Passwords are entered only in the confirmation form and never sent to OpenRouter.
+Changes require a confirmation, are rechecked against the signed-in user's role,
+and are executed as an all-or-nothing database transaction. The assistant never
+runs arbitrary SQL, permanently deletes leads, or sends emails/SMS.
 
-Each installation needs its own OpenRouter API key. Set the
-`OPENROUTER_API_KEY` environment variable before starting PHP, or place the key
-in `data/openrouter.key` on your local computer. The `data/` folder is excluded
-from Git. Do not add the key to the repository.
+### Local mode (no API key needed)
 
-PHP needs the cURL extension. The default model is `openrouter/free`.
-Set `OPENROUTER_MODEL` to another OpenRouter model ID to change it.
-Chat messages and the CRM snapshot are sent to OpenRouter to generate replies.
-Review your organization's data sharing requirements before enabling the assistant.
+Basic explicit commands work without an external provider, including:
+
+- `stats`, `find Omar`, `today`, `open pipeline`, `export csv`
+- `create lead Ahmed, ahmed@example.test`
+- `move #1 to converted`
+- `edit #1 company: Atlas` or `edit #1 priority: 2`
+- `schedule #1 2030-01-02 10:00 Rappeler le client`
+- `done #1 #5` (lead ID followed by activity ID)
+- `archive #1`, `restore #1`
+
+### Full conversational AI (OpenRouter)
+
+Set a valid **personal** OpenRouter key before starting PHP, or save it locally
+in `data/openrouter.key` (excluded from Git). The default model is
+`openrouter/free`; optionally set `OPENROUTER_MODEL` to an available chat model
+that reliably follows JSON instructions. PHP cURL must be installed.
+Example on macOS or Linux (run from the project folder):
+
+```sh
+mkdir -p data
+chmod 700 data
+chmod 600 data/openrouter.key 2>/dev/null || true
+read -s -p "OpenRouter API key: " KEY
+printf '%s' "$KEY" > data/openrouter.key
+unset KEY
+chmod 600 data/openrouter.key
+sh start.sh
+```
+
+The `read -s -p` command above is for Bash; macOS users can first run `bash`
+or use a text editor to save the key in the ignored file. Do not commit it.
+If the provider is unavailable or returns an invalid structured response,
+the assistant falls back to local commands. The mode is displayed in the chat.
+Only scoped CRM data and recent conversation messages are sent to the external
+provider for AI answers; use synthetic demonstration data and follow your
+organization's policies. The automated tests cover local-mode actions and
+permissions without a paid API call.
 
 ## CRM tools
 

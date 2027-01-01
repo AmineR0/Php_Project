@@ -33,6 +33,13 @@ $lead=$id && $user ? queryDB("SELECT l.*,u.name owner FROM leads l JOIN users u 
 $message=$_SESSION['message']??'';
 unset($_SESSION['message']);
 if($_SERVER['REQUEST_METHOD']==='POST'){
+ // Assistant endpoints always return JSON, including expired sessions or malformed requests.
+ $chatAction=$_POST['action']??null;
+ if(is_string($chatAction) && in_array($chatAction,['chat','chat_state','chat_apply','chat_cancel','chat_clear'],true)){
+  require __DIR__.'/chatbot.php';
+  if(!$user || !validCsrf($token,$_POST['token']??null))assistantJson(['error'=>'Session expirée. Actualisez la page.'],403);
+  assistantHandle($chatAction,$user);
+ }
  try{
   check(validCsrf($token,$_POST['token']??null),'Session expirée. Actualisez la page.');
   $action=field('action');
@@ -57,11 +64,6 @@ if($_SERVER['REQUEST_METHOD']==='POST'){
   }
   if($action==='logout'){endSecureSession();header('Location: ./',true,303);exit;}
   check($user);
-  if($action==='chat'){
-   session_write_close();
-   require __DIR__.'/chatbot.php';
-   chatbotReply($scope);
-  }
   if($action==='user'){
    check($admin);
    $uid=(int)field('uid');

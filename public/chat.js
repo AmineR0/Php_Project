@@ -2,108 +2,128 @@
   const launch = document.querySelector('.chat-launch');
   const panel = document.querySelector('.chat-panel');
   if (!launch || !panel) return;
-  const form = panel.querySelector('form'), input = panel.querySelector('textarea');
+  const form = panel.querySelector('.chat-form'), input = form.querySelector('textarea');
   const log = panel.querySelector('.chat-log'), send = form.querySelector('button');
-  const messages = [];
-  let busy = false;
+  const status = panel.querySelector('.chat-status');
+  const mode = panel.querySelector('.chat-mode');
+  const clear = panel.querySelector('.chat-clear');
+  let busy = false, loaded = false, state = null;
+  function scroll() { log.scrollTop = log.scrollHeight; }
+  function bubble(text, role, links = []) {
+    const box = document.createElement('div');
+    box.className = 'chat-bubble ' + (role === 'user' ? 'mine' : 'reply');
+    const p = document.createElement('span'); p.textContent = text; box.append(p);
+    if (links.length) {
+      const row = document.createElement('div'); row.className = 'chat-links';
+      for (const link of links) {
+        if (typeof link.url !== 'string' || !link.url.startsWith('?')) continue;
+        const a = document.createElement('a'); a.href = location.pathname + link.url;
+        a.textContent = link.label || 'Ouvrir'; row.append(a);
+      }
+      box.append(row);
+    }
+    log.append(box);
+    return box;
+  }
+  function render(data) {
+    state = data;
+    if (!Array.isArray(data.messages)) return;
+    log.replaceChildren();
+    if (!data.messages.length) bubble('Bonjour ! Demandez-moi de rechercher, analyser, créer ou modifier vos leads.', 'assistant');
+    for (const message of data.messages) bubble(message.text, message.role, message.links || []);
+    mode.textContent = data.mode === 'ai' ? 'OpenRouter · IA' : (data.configured ? 'OpenRouter disponible · mode local' : 'Mode local · sans API');
+    if (data.pending) proposalCard(data.pending);
+    scroll();
+  }
   function toggle(open) {
     panel.hidden = !open;
     launch.setAttribute('aria-expanded', String(open));
-    (open ? input : launch).focus();
+    if (open) {
+      input.focus();
+      if (!loaded) run('chat_state',{}).then(() => {loaded=true;});
+    } else launch.focus();
   }
-  function bubble(text, kind) {
-    const p = document.createElement('p');
-    p.className = 'chat-bubble ' + kind;
-    p.textContent = text;
-    log.append(p);
-    log.scrollTop = log.scrollHeight;
-    return p;
+  function setBusy(value) {
+    busy = value; send.disabled = value; clear.disabled = value;
+    panel.querySelectorAll('.chat-proposal button').forEach(b => b.disabled = value);
+    panel.setAttribute('aria-busy', String(value));
   }
-  function proposalCard(proposal) {
-    if (!proposal || typeof proposal !== 'object') return;
-    const type = proposal.type;
-    const allowedMap = {
-      create: ['name','email','phone','company','stage'],
-      stage: ['id','stage'],
-      schedule: ['id','kind','scheduled','detail'],
-      edit: ['id','name','company','email','phone','source','notes'],
-      archive: ['id','archived'],
-      done: ['id','aid'],
-      search: ['q','stage']
-    };
-    if (!Object.hasOwn(allowedMap,type)) return;
-    const allowed = allowedMap[type];
-    const fields = {};
-    for (const key of allowed) {
-      const value = proposal[key];
-      if (typeof value === 'string' || typeof value === 'number') fields[key] = String(value).slice(0,3000);
+  async function api(action, params) {
+    const response = await fetch(location.pathname, {
+      method:'POST', credentials:'same-origin',
+      body:new URLSearchParams({action,token:form.elements.token.value,...params})
+    });
+    let data;
+    try { data = await response.json(); } catch { throw new Error('Réponse du serveur invalide.'); }
+    if (Array.isArray(data.messages)) render(data);
+    if (!response.ok || data.error) throw new Error(data.error || 'Opération impossible.');
+    if (data.applied) {
+      const refresh = document.createElement('button'); refresh.type='button';
+      refresh.className='secondary-button chat-refresh';
+      refresh.textContent='Actualiser la page';
+      refresh.addEventListener('click',()=>{try{sessionStorage.setItem('sillage-chat-open','1');}catch{} location.reload();});
+      log.append(refresh); scroll();
     }
-    if (!['create','search'].includes(type) && !/^[1-9]\d*$/.test(fields.id || '')) return;
-    if (type === 'create' && !fields.name) return;
-    if (type === 'done' && !/^[1-9]\d*$/.test(fields.aid || '')) return;
-    if (type === 'archive' && !['0','1'].includes(fields.archived)) return;
-    const card = document.createElement('div');
-    card.className = 'chat-proposal';
-    const title = document.createElement('b');
-    title.textContent = {create:'Créer un lead',stage:'Modifier le statut',schedule:'Planifier un suivi',edit:'Modifier un lead',archive:fields.archived === '1' ? 'Archiver un lead' : 'Restaurer un lead',done:'Terminer un suivi',search:'Rechercher des leads'}[type];
-    card.append(title);
-    const description = document.createElement('p');
-    description.textContent = Object.entries(fields).map(([k,v]) => k + ': ' + v).join(' · ');
-    card.append(description);
-    if (type === 'search') {
-      const link = document.createElement('a');
-      const params = new URLSearchParams({p:'leads'});
-      if (fields.q) params.set('q',fields.q);
-      if (Object.hasOwn(fields,'stage')) params.set('stage',fields.stage);
-      link.href = location.pathname + '?' + params.toString();
-      link.textContent = 'Ouvrir les résultats';
-      card.append(link); log.append(card);
-      log.scrollTop = log.scrollHeight;
-      return;
-    }
-    const submit = document.createElement('form');
-    submit.method = 'post';
-    submit.action = location.pathname + (type === 'create' ? '' : '?id=' + fields.id);
-    function hidden(name, value) {
-      const el = document.createElement('input');
-      el.type = 'hidden'; el.name = name; el.value = value; submit.append(el);
-    }
-    hidden('token', form.elements.token.value);
-    hidden('action', {create:'save',stage:'stage',schedule:'activity',edit:'chat_edit',archive:'set_archive',done:'done'}[type]);
-    for (const [key,value] of Object.entries(fields)) if (key !== 'id') hidden(key,value);
-    if (type === 'create') {
-      hidden('owner',form.dataset.owner);
-      if (!('stage' in fields)) hidden('stage','0');
-    }
-    const button = document.createElement('button');
-    button.type = 'submit'; button.textContent = 'Confirmer';
-    submit.append(button); card.append(submit); log.append(card);
-    log.scrollTop = log.scrollHeight;
+    return data;
   }
-  launch.addEventListener('click', () => toggle(panel.hidden));
-  panel.querySelector('.chat-close').addEventListener('click', () => toggle(false));
-  document.addEventListener('keydown', e => { if (e.key === 'Escape' && !panel.hidden) toggle(false); });
-  form.addEventListener('submit', async e => {
-    e.preventDefault();
-    const text = input.value.trim();
-    if (!text || busy) return;
-    busy = true; send.disabled = true; input.value = '';
-    bubble(text, 'mine');
-    const waiting = bubble('Réponse en cours…', 'waiting');
-    const pending = [...messages, {role:'user', content:text}].slice(-11);
-    try {
-      const body = new URLSearchParams({action:'chat', token:form.elements.token.value, messages:JSON.stringify(pending)});
-      const response = await fetch(location.pathname, {method:'POST', body});
-      const data = await response.json();
-      if (!response.ok || !data.reply) throw new Error();
-      waiting.remove();
-      bubble(data.reply, 'reply');
-      proposalCard(data.proposal);
-      messages.splice(0, messages.length, ...pending, {role:'assistant',content:data.reply.slice(0,4000)});
-      if (messages.length > 12) messages.splice(0, messages.length - 12);
-    } catch {
-      waiting.textContent = 'Connexion impossible. Vérifiez la configuration OpenRouter et réessayez.';
-      input.value = text;
-    } finally { busy = false; send.disabled = false; input.focus(); }
+  async function run(action, params) {
+    if (busy) return false;
+    setBusy(true); status.textContent = action === 'chat' ? 'Réflexion en cours…' : 'Chargement…';
+    try { await api(action,params); status.textContent=''; return true; }
+    catch(e) { status.textContent=e.message || 'Erreur de connexion.'; return false; }
+    finally { setBusy(false); }
+  }
+  function proposalCard(pending) {
+    const card=document.createElement('section'); card.className='chat-proposal';
+    const title=document.createElement('b'); title.textContent='Confirmer les modifications'; card.append(title);
+    const list=document.createElement('ol'); list.className='chat-action-list';
+    const passwords={};
+    pending.previews.forEach((preview,index)=>{
+      const li=document.createElement('li');
+      const heading=document.createElement('strong'); heading.textContent=preview.title; li.append(heading);
+      const detail=document.createElement('p'); detail.textContent=preview.summary; li.append(detail);
+      if (preview.password) {
+        const label=document.createElement('label'); label.textContent='Mot de passe (10 à 72 caractères)';
+        const password=document.createElement('input'); password.type='password'; password.autocomplete='new-password'; password.minLength=10; password.maxLength=72; password.required=true;
+        label.append(password); li.append(label); passwords[index]=password;
+      }
+      list.append(li);
+    });
+    card.append(list);
+    const controls=document.createElement('div'); controls.className='chat-proposal-controls';
+    const confirm=document.createElement('button'); confirm.type='button'; confirm.textContent='Confirmer';
+    const cancel=document.createElement('button'); cancel.type='button'; cancel.className='secondary-button'; cancel.textContent='Annuler';
+    confirm.addEventListener('click',async ()=>{
+      const values={};
+      for (const [index,password] of Object.entries(passwords)) {
+        if(!password.reportValidity())return;
+        values[index]=password.value;
+      }
+      await run('chat_apply',{proposal_id:pending.id,passwords:JSON.stringify(values)});
+      for(const password of Object.values(passwords))password.value='';
+    });
+    cancel.addEventListener('click',()=>run('chat_cancel',{proposal_id:pending.id}));
+    controls.append(confirm,cancel); card.append(controls); log.append(card);
+  }
+  launch.addEventListener('click',()=>toggle(panel.hidden));
+  panel.querySelector('.chat-close').addEventListener('click',()=>toggle(false));
+  clear.addEventListener('click',()=>run('chat_clear',{}));
+  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!panel.hidden)toggle(false);});
+  input.addEventListener('keydown',e=>{
+    if (e.key==='Enter' && !e.shiftKey && !e.isComposing) {e.preventDefault();form.requestSubmit();}
   });
+  form.addEventListener('submit',async e=>{
+    e.preventDefault();
+    const text=input.value.trim();
+    if(!text||busy)return;
+    input.value=''; bubble(text,'user'); scroll();
+    const success=await run('chat',{message:text,current_id:form.dataset.leadId||'0'});
+    if (!success && (!state || !state.messages?.some(m=>m.role==='user'&&m.text===text))) input.value=text;
+    input.focus();
+  });
+  try {
+    if(sessionStorage.getItem('sillage-chat-open')==='1'){
+      sessionStorage.removeItem('sillage-chat-open');toggle(true);
+    }
+  } catch {}
 })();
