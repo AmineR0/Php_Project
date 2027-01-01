@@ -67,6 +67,7 @@ $tourSteps=[
 <div class="header-actions"><form class="quick-search" method="get"><input type="hidden" name="p" value="search"><input name="q" placeholder="Recherche globale" aria-label="Recherche globale" required><button aria-label="Rechercher"><i class="bi bi-search"></i></button></form>
 <button type="button" class="theme-toggle" aria-label="Changer le thème"><i class="bi bi-moon" aria-hidden="true"></i><span>Thème</span></button>
 <button type="button" class="button tour-restart" title="Visite guidée" aria-label="Visite guidée"><i class="bi bi-compass"></i><span>Visite guidée</span></button>
+<button type="button" class="chat-launch" title="Assistant" aria-label="Assistant" aria-expanded="false" aria-controls="chat-panel"><i class="bi bi-chat-dots" aria-hidden="true"></i><span>Assistant</span></button>
 <?php if($lead):?><a href="?p=leads">← Les leads</a>
 <?php elseif(!in_array($page,['users','settings','import'],true) && !isset($_GET['new'])):?><a class="button new-lead" href="?p=leads&new=1"><i class="bi bi-plus-lg"></i> Nouveau lead</a><?php endif?></div></header>
 <?php if($message):?><p class="alert alert-info" role="status"><?=h($message)?></p><?php endif?>
@@ -193,7 +194,7 @@ $tourSteps=[
 <?php endif?>
 <div class="table-responsive"><table><thead><tr><th>Lead</th><th>Entreprise</th><th>Statut</th><th>Responsable</th><th>Création</th><th></th></tr></thead>
 <tbody><?php foreach($rows as $r):?><tr><td><a href="?id=<?=$r['id']?>"><?=avatar($r['name'],$r['id'])?> <?=h($r['name'])?></a>
-<small>Score <?=crmScore($r['stage'],$r['priority'],$r['last_contact'],$r['next_action'])?> · <?=h($r['tags']??'')?></small></td>
+<small>Score <?=crmScore($r['stage'],$r['priority'],$r['last_contact'],$r['next_action'])?><?php if(!empty($r['tags'])):?> · <?=h($r['tags'])?><?php endif?></small></td>
 <td><?=h($r['company']?:'—')?></td><td><span class="pill s<?=$r['stage']?>"><?=$stages[$r['stage']]?></span></td>
 <td><?=h($r['owner'])?></td><td><?=date('d/m/Y',strtotime($r['created_at']))?></td><td><a aria-label="Ouvrir la fiche" href="?id=<?=$r['id']?>">›</a></td></tr><?php endforeach?></tbody></table></div>
 <?php if(!$rows):?><p class="empty-state">Aucun résultat.</p><?php endif?>
@@ -213,7 +214,7 @@ $tourSteps=[
 <div class="tour-controls"><button type="button" class="tour-skip plain">Passer</button>
 <div><button type="button" class="tour-back plain">Précédent</button><button type="button" class="tour-next">Suivant</button></div></div></dialog>
 <script src="tour.js" defer></script>
-<button type="button" class="chat-launch" aria-expanded="false" aria-controls="chat-panel"><i class="bi bi-chat-dots" aria-hidden="true"></i> Assistant</button>
+
 <section class="chat-panel" id="chat-panel" hidden aria-label="Sillage assistant">
 <header><div><b>Sillage Assistant</b><small>OpenRouter</small></div><button type="button" class="chat-close" aria-label="Fermer">×</button></header>
 <div class="chat-log" role="log" aria-live="polite"><p class="chat-bubble">Bonjour ! Comment puis-je vous aider ?</p></div>
