@@ -29,3 +29,8 @@ try{
  try{assistantMutation(['type'=>'add_field','label'=>'Forbidden'],$rep,true);throw new RuntimeException('admin access bypass');}catch(DomainException $expected){}
 }finally{$db->rollBack();}
 echo "Assistant action checks passed.\n";
+require_once __DIR__.'/../chatbot.php';
+foreach(['Bonjour','{"reply":"Bonjour"}',"```json\n{\"reply\":\"Bonjour\"}\n```"] as $content){
+ $result=assistantDecode(json_encode(['choices'=>[['message'=>['content'=>$content]]]]));
+ verify(str_starts_with($result['reply'],'Bonjour')&&empty($result['actions']),'provider reply parsing');
+}

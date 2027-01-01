@@ -6,7 +6,8 @@ function assistantJson(array $data,int $status=200): never {
  echo json_encode($data,JSON_UNESCAPED_UNICODE|JSON_INVALID_UTF8_SUBSTITUTE);exit;
 }
 function assistantKey(): string {
- $key=getenv('OPENROUTER_API_KEY')?:'';
+ if(isset($_SESSION['router_key']))return $_SESSION['router_key'];
+ $key=trim(getenv('OPENROUTER_API_KEY')?:'');
  if(!$key && is_file(__DIR__.'/data/openrouter.key'))$key=trim((string)file_get_contents(__DIR__.'/data/openrouter.key'));
  return $key;
 }
@@ -97,12 +98,25 @@ function assistantModel(array $messages,string $key): array {
   CURLOPT_HTTPHEADER=>['Content-Type: application/json','Authorization: Bearer '.$key],
   CURLOPT_POSTFIELDS=>json_encode(['model'=>getenv('OPENROUTER_MODEL')?:'openrouter/free','messages'=>$messages,'max_tokens'=>1800])]);
  $body=curl_exec($curl);$status=curl_getinfo($curl,CURLINFO_HTTP_CODE);curl_close($curl);
- if($status!==200 || !is_string($body))throw new RuntimeException('OpenRouter indisponible (HTTP '.(int)$status.').');
+ if($status!==200 || !is_string($body))throw new RuntimeException(match($status){
+  0=>'Connexion impossible. Vérifiez Internet et les certificats PHP.',
+  401,403=>'Accès refusé. Vérifiez la clé et les autorisations du modèle.',
+  402=>'Crédit OpenRouter insuffisant.',
+  429=>'Limite de requêtes atteinte. Réessayez plus tard.',
+  default=>'OpenRouter indisponible (HTTP '.(int)$status.').'
+ });
+ return assistantDecode($body);
+}
+function assistantDecode(string $body): array {
  $json=json_decode($body,true);$reply=$json['choices'][0]['message']['content']??null;
  if(!is_string($reply)||trim($reply)==='')throw new RuntimeException('Réponse du modèle vide.');
  $reply=trim(preg_replace('/^\x60{3}(?:json)?\s*|\s*\x60{3}$/i','',trim($reply)));
  $parsed=json_decode($reply,true);
- if(!is_array($parsed))throw new RuntimeException('Réponse IA non structurée.');
+ if(!is_array($parsed)){
+  if(preg_match('/^[{\[]/',$reply))throw new RuntimeException('Réponse IA incomplète.');
+  return ['reply'=>$reply."\n\nRéponse en texte libre. Aucune modification effectuée."];
+ }
+ if(!isset($parsed['reply']) && empty($parsed['actions']) && empty($parsed['lookups']))throw new RuntimeException('Format de réponse IA inconnu.');
  return $parsed;
 }
 function assistantPrompt(): string {
@@ -153,7 +167,18 @@ function assistantLocalTarget(string $target,array $user,bool $archived=false): 
 function assistantLocal(string $text,array $user,int $id=0): array {
  global $stages;
  if($id>0)$text=preg_replace('/(?:this lead|ce lead|ce prospect)/iu','#'.$id,$text);
- $lower=mb_strtolower(trim($text));
+ if(preg_match('/^(bonjour|salut|hello|hi|bonsoir|salam)[ !?.]*$/iu',$text))
+  return ['reply'=>'Bonjour ! Je peux consulter vos statistiques, retrouver un prospect ou préparer une modification. Essayez « Cherche Omar » ou « Agenda ».'];
+ $text=preg_replace('/^(?:peux-tu |tu peux |can you )/iu','',trim($text));
+ $text=preg_replace('/^(?:crée|cree|ajoute) (?:un |le )?(?:lead|prospect) /iu','créer un lead ',$text);
+ $text=preg_replace('/^(?:cherche|recherche|trouve|trouver) (?:le lead |le prospect )?/iu','chercher ',$text);
+ $text=preg_replace('/^(?:passe|mets|passer|mettre) (?:le lead )?/iu','passer ',$text);
+ $text=preg_replace('/^(?:modifie|change|modifier) (?:le |la |l[’\x27])?(entreprise|téléphone|email|nom|source) (?:de|du) (?:lead )?(.+?) (?:par|en|à|pour) (.+)$/iu','modifier $2 $1: $3',$text);
+ if(preg_match('/^(?:planifie|programme|ajoute|planifier) (?:une? )?(relance|rendez-vous) (?:pour|avec) (.+?) (demain|aujourd.hui) à (\d{1,2})(?:h|:)(\d{2})?(?: (.+))?$/iu',$text,$m)){
+  $target=assistantLocalTarget($m[2],$user);
+  $date=date('Y-m-d',strtotime(mb_strtolower($m[3])==='demain'?'tomorrow':'today'));
+  return ['reply'=>'Vérifiez la date et le prospect avant de confirmer.','actions'=>[['type'=>'schedule','id'=>$target['id'],'kind'=>mb_strtolower($m[1])==='relance'?0:1,'scheduled'=>sprintf('%sT%02d:%02d',$date,$m[4],$m[5]??0),'detail'=>$m[6]??$m[1]]]];
+ }
  if(preg_match('/^(?:stats|statistiques|résumé|resume|dashboard|tableau de bord|(?:show|donne|give me).*(?:stats|statistiques|conversion|leads)|combien.*leads)/iu',$text)){
   $r=assistantRead(['type'=>'analytics'],$user);$lines=['Leads actifs : '.$r['total'],'Convertis : '.$r['converted'].' ('.$r['conversion_percent'].' %)','Valeur estimée : '.number_format($r['value_mad'],2,',',' ').' MAD'];
   foreach($r['by_stage'] as $s)$lines[]=$stages[$s['stage']].' : '.$s['n'];
@@ -220,16 +245,30 @@ function assistantPrepare(array $result,array $user): array {
 function assistantPublicState(array $state): array {
  $pending=$state['pending']??null;
  if($pending && time()-$pending['created']>600)$pending=null;
- return ['messages'=>$state['messages'],'mode'=>$state['mode'],'configured'=>assistantKey()!=='',
+ return ['messages'=>$state['messages'],'mode'=>$state['mode'],'configured'=>assistantKey()!=='','sessionKey'=>isset($_SESSION['router_key']),
   'pending'=>$pending?['id'=>$pending['id'],'previews'=>$pending['previews']]:null];
 }
 function assistantHandle(string $action,array $user): never {
  global $db;
  $state=assistantState();
  try{
+  if(in_array($action,['chat_connect','chat_disconnect'],true)){
+   assistantRequire(!empty($user['admin']),'Accès administrateur requis.');
+   if($action==='chat_disconnect'){
+    unset($_SESSION['router_key']);$state['mode']='local';
+   }else{
+    $key=trim(postText('router_key'))?:assistantKey();
+    assistantRequire((bool)preg_match('/^sk-or-[a-zA-Z0-9_-]{16,250}$/D',$key),'Clé OpenRouter manquante ou invalide.');
+    try{assistantModel([['role'=>'user','content'=>'Return only JSON {"reply":"OK"}']],$key);}
+    catch(RuntimeException $e){assistantJson(['error'=>$e->getMessage()],502);}
+    if(trim(postText('router_key'))!=='')$_SESSION['router_key']=$key;
+    $state['mode']='ai';
+   }
+   assistantStore($state);assistantJson(assistantPublicState($state));
+  }
   if($action==='chat_state')assistantJson(assistantPublicState($state));
   if($action==='chat_clear'){
-   $state=['messages'=>[],'pending'=>null,'mode'=>assistantKey()?'ai':'local'];assistantStore($state);assistantJson(assistantPublicState($state));
+   $state=['messages'=>[],'pending'=>null,'mode'=>'local'];assistantStore($state);assistantJson(assistantPublicState($state));
   }
   if($action==='chat_cancel'){
    $state['pending']=null;assistantMessage($state,'assistant','Proposition annulée. Aucune modification effectuée.');assistantStore($state);assistantJson(assistantPublicState($state));
@@ -261,7 +300,7 @@ function assistantHandle(string $action,array $user): never {
   $key=assistantKey();$warning='';
   if($key!==''){
    try{$result=assistantAI($state,$user,$currentId,$key);$state['mode']='ai';}
-   catch(RuntimeException $e){$warning='Le service IA est indisponible. Mode local activé. ';$result=assistantLocal($text,$user,$currentId);$state['mode']='local';}
+   catch(RuntimeException $e){$warning=$e->getMessage().' Mode local activé. ';$result=assistantLocal($text,$user,$currentId);$state['mode']='local';}
   }else{$result=assistantLocal($text,$user,$currentId);$state['mode']='local';}
   $reply=$warning.(is_string($result['reply']??null)?$result['reply']:'Vérifiez les actions proposées.');
   $links=[];

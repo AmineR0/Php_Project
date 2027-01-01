@@ -29,9 +29,19 @@
     state = data;
     if (!Array.isArray(data.messages)) return;
     log.replaceChildren();
-    if (!data.messages.length) bubble('Bonjour ! Demandez-moi de rechercher, analyser, créer ou modifier vos leads.', 'assistant');
+    if (!data.messages.length) {
+      bubble(data.configured ? 'Que souhaitez-vous faire dans Sillage ?' : 'Les commandes locales sont prêtes. La conversation libre nécessite une connexion IA.', 'assistant');
+      const choices=document.createElement('div'); choices.className='chat-suggestions';
+      for(const command of ['Statistiques','Agenda','Cherche Omar',form.dataset.leadId!=='0'?'Passe ce lead en négociation':'Créer un lead Lina, lina.demo@example.test']){
+        const b=document.createElement('button'); b.type='button'; b.textContent=command;
+        b.onclick=()=>{if(!busy){input.value=command;form.requestSubmit();}};choices.append(b);
+      }
+      log.append(choices);
+    }
+    const forget=panel.querySelector('.forget-key');
+    if(forget)forget.hidden=!data.sessionKey;
     for (const message of data.messages) bubble(message.text, message.role, message.links || []);
-    mode.textContent = data.mode === 'ai' ? 'OpenRouter · IA' : (data.configured ? 'OpenRouter disponible · mode local' : 'Mode local · sans API');
+    mode.textContent = data.configured ? (data.mode === 'ai' ? 'OpenRouter connecté' : 'Clé configurée · connexion à vérifier') : 'Commandes locales';
     if (data.pending) proposalCard(data.pending);
     scroll();
   }
@@ -40,12 +50,12 @@
     launch.setAttribute('aria-expanded', String(open));
     if (open) {
       input.focus();
-      if (!loaded) run('chat_state',{}).then(() => {loaded=true;});
+      if (!loaded) run('chat_state',{}).then(ok => {loaded=ok;});
     } else launch.focus();
   }
   function setBusy(value) {
     busy = value; send.disabled = value; clear.disabled = value;
-    panel.querySelectorAll('.chat-proposal button').forEach(b => b.disabled = value);
+    panel.querySelectorAll('.chat-proposal button,.router-form button').forEach(b => b.disabled = value);
     panel.setAttribute('aria-busy', String(value));
   }
   async function api(action, params) {
@@ -104,6 +114,17 @@
     });
     cancel.addEventListener('click',()=>run('chat_cancel',{proposal_id:pending.id}));
     controls.append(confirm,cancel); card.append(controls); log.append(card);
+  }
+  const router=panel.querySelector('.router-form');
+  if(router){
+    router.onsubmit=async e=>{
+      e.preventDefault(); if(busy)return;
+      const key=router.elements.router_key.value.trim();router.reset();
+      if(await run('chat_connect',{router_key:key})){
+        router.parentElement.open=false;status.textContent='Connexion vérifiée. Vous pouvez discuter avec le modèle.';
+      }
+    };
+    router.querySelector('.forget-key').onclick=()=>run('chat_disconnect',{});
   }
   launch.addEventListener('click',()=>toggle(panel.hidden));
   panel.querySelector('.chat-close').addEventListener('click',()=>toggle(false));

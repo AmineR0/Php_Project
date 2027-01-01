@@ -66,3 +66,10 @@ assert "Leads actifs" in stats["messages"][-1]["text"]
 cleared=api(admin,t,"chat_clear")
 assert cleared["messages"]==[] and cleared["pending"] is None
 print("Assistant HTTP checks passed.")
+assert "invalide" in api(admin,t,"chat_connect",400,router_key="bad")["error"]
+assert "administrateur" in api(commercial,ct,"chat_connect",400,router_key="bad")["error"]
+assert "Bonjour" in api(admin,t,message="Salut")["messages"][-1]["text"]
+assert "Résultats" in api(admin,t,message="Cherche Omar")["messages"][-1]["text"]
+confirm(f"Modifie l’entreprise de #{lead} en Casa Studio")
+confirm(f"Planifie une relance pour #{lead} demain à 10h")
+assert "Casa Studio" in page(admin,"?id="+str(lead))

@@ -43,7 +43,7 @@ $tourSteps=[
 <!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Sillage · Gestion commerciale</title>
 <script src="theme.js"></script>
-<link rel="stylesheet" href="bootstrap.css"><link rel="stylesheet" href="icons.css"><link rel="stylesheet" href="sillage.css?v=3"></head><body data-page="<?=h($page)?>">
+<link rel="stylesheet" href="bootstrap.css"><link rel="stylesheet" href="icons.css"><link rel="stylesheet" href="sillage.css?v=4"></head><body data-page="<?=h($page)?>">
 <?php if(!$user): ?>
 <button type="button" class="theme-toggle login-theme" aria-label="Changer le thème"><i class="bi bi-moon" aria-hidden="true"></i><span>Thème</span></button>
 <main class="login"><form class="box" method="post"><?=$brand?><?php postFields('login')?>
@@ -119,7 +119,7 @@ $tourSteps=[
  $segments=[];$offset=0;
  foreach($counts as $k=>$n){if(!$n)continue;$end=$offset+360*$n/$total;$segments[]=$colors[$k].' '.$offset.'deg '.$end.'deg';$offset=$end;}
 ?>
-<div class="metrics dashboard-metrics"><?php foreach([['people','Total leads',$total,'',0],['person-plus','Nouveaux',$counts[0],'&stage=0',1],['chat-square-text','En négociation',$counts[2],'&stage=2',2],['check2-circle','Convertis',$counts[3],'&stage=3',3],['x-circle','Perdus',$counts[4],'&stage=4',4]] as [$icon,$label,$n,$url,$c]):?>
+<div class="metrics dashboard-metrics"><?php foreach([['people','Total leads',$total,'',0],['person-plus','Nouveaux',$counts[0],'&stage=0',0],['chat-square-text','En négociation',$counts[2],'&stage=2',2],['check2-circle','Convertis',$counts[3],'&stage=3',3],['x-circle','Perdus',$counts[4],'&stage=4',4]] as [$icon,$label,$n,$url,$c]):?>
 <a class="box metric" href="?p=leads<?=$url?>"><i class="bi bi-<?=$icon?> s<?=$c?>"></i><div><?=$label?><strong><?=$n?></strong></div></a><?php endforeach?></div>
 <?php
  $days=[];for($i=13;$i>=0;$i--)$days[date('Y-m-d',strtotime("-$i days"))]=0;
@@ -127,7 +127,7 @@ $tourSteps=[
   if(isset($days[$row['day']]))$days[$row['day']]=(int)$row['n'];
  $maxDay=max(1,...array_values($days));
 ?>
-<div class="dashboard-insights"><a class="insight" href="?p=analytics"><span>Taux de conversion</span><b><?=$total?round(100*$counts[3]/$total,1):0?> %</b><small>Parmi les leads actifs</small></a><a class="insight overdue" href="?p=agenda&when=overdue"><span>Relances en retard</span><b><?=$overdueCount?></b><small>Actions à traiter</small></a><a class="insight" href="?p=agenda&when=today"><span>Actions aujourd’hui</span><b><?=$todayCount?></b><small>Relances et rendez-vous</small></a></div>
+<div class="dashboard-insights"><a class="insight" href="?p=analytics"><span>Taux de conversion</span><b><?=$total?round(100*$counts[3]/$total,1):0?> %</b><small>Parmi les leads actifs</small></a><a class="insight overdue" href="?p=agenda&when=overdue"><span>Actions en retard</span><b><?=$overdueCount?></b><small>Actions à traiter</small></a><a class="insight" href="?p=agenda&when=today"><span>Actions aujourd’hui</span><b><?=$todayCount?></b><small>Relances et rendez-vous</small></a></div>
 <div class="dashboard-charts"><section class="box trend-panel"><h2>Acquisition des leads <small>14 derniers jours</small> <a href="?p=analytics">Analyses →</a></h2>
 <div class="trend-bars"><?php foreach($days as $day=>$n):?>
 <div class="trend-day" title="<?=date('d/m',strtotime($day))?> · <?=$n?> lead(s)">
@@ -222,11 +222,15 @@ $tourSteps=[
 
 <section class="chat-panel" id="chat-panel" hidden aria-label="Sillage assistant">
 <header><div><b>Sillage Assistant</b><small class="chat-mode">Assistant CRM</small></div><div class="chat-header-actions"><button type="button" class="chat-clear secondary-button" title="Nouvelle conversation" aria-label="Nouvelle conversation"><i class="bi bi-plus-lg" aria-hidden="true"></i></button><button type="button" class="chat-close" aria-label="Fermer">×</button></div></header>
+<?php if($admin):?><details class="router-settings"><summary>Connexion IA</summary>
+<form class="router-form"><label>Clé OpenRouter pour cette session<input type="password" name="router_key" autocomplete="off" placeholder="Laisser vide pour tester la clé du serveur"></label>
+<p>Le test envoie uniquement un message technique. Ensuite, OpenRouter reçoit la conversation et les données CRM utiles. Utilisez des données fictives pour la démo.</p>
+<button type="submit">Tester la connexion</button> <button type="button" class="secondary-button forget-key" hidden>Retirer ma clé</button></form></details><?php endif?>
 <div class="chat-log" role="log" aria-live="polite"><p class="chat-bubble">Bonjour ! Comment puis-je vous aider ?</p></div>
 <p class="chat-status" role="status"></p>
 <form class="chat-form" data-lead-id="<?= $lead?(int)$lead['id']:0 ?>"><input type="hidden" name="token" value="<?=h($token)?>">
 <label class="visually-hidden" for="chat-input">Message</label><textarea id="chat-input" maxlength="4000" required placeholder="Demandez une action ou une information…"></textarea>
 <button type="submit">Envoyer</button></form></section>
-<script src="chat.js" defer></script>
+<script src="chat.js?v=4" defer></script>
 <script src="crm-ui.js" defer></script>
 <?php endif?></body></html>

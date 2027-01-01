@@ -35,7 +35,7 @@ unset($_SESSION['message']);
 if($_SERVER['REQUEST_METHOD']==='POST'){
  // Assistant endpoints always return JSON, including expired sessions or malformed requests.
  $chatAction=$_POST['action']??null;
- if(is_string($chatAction) && in_array($chatAction,['chat','chat_state','chat_apply','chat_cancel','chat_clear'],true)){
+ if(is_string($chatAction) && in_array($chatAction,['chat','chat_connect','chat_disconnect','chat_state','chat_apply','chat_cancel','chat_clear'],true)){
   require __DIR__.'/chatbot.php';
   if(!$user || !validCsrf($token,$_POST['token']??null))assistantJson(['error'=>'Session expirée. Actualisez la page.'],403);
   assistantHandle($chatAction,$user);

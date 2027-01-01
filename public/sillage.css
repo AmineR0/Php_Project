@@ -362,3 +362,33 @@ html[data-theme="dark"] .chat-launch { color:var(--ink); }
 .chat-action-list label { font-size:12px; }
 .chat-proposal { border-color:var(--control-line); background:var(--subtle); }
 .chat-refresh { margin:7px 0; }
+
+/* Keep the five counters balanced at each breakpoint. */
+.dashboard-metrics {grid-template-columns:repeat(5,minmax(0,1fr))}
+.dashboard-metrics .metric:first-child {background:var(--accent-soft);border-color:transparent;color:var(--accent-text)}
+.dashboard-metrics .metric:first-child strong {color:var(--accent-text)}
+.dashboard-metrics .metric i.s2 {background:var(--warning-soft);color:var(--warning)}
+.dashboard-metrics .metric i.s3 {background:var(--positive-soft);color:var(--positive)}
+.dashboard-metrics .metric i.s4 {background:var(--danger-soft);color:var(--danger)}
+@media(max-width:1190px){
+ .dashboard-metrics .metric {padding:13px;gap:4px}
+ .dashboard-metrics .metric i {display:none}
+}
+@media(max-width:760px){
+ .dashboard-metrics {grid-template-columns:repeat(2,minmax(0,1fr))}
+ .dashboard-metrics .metric:first-child {grid-column:1/-1}
+ .dashboard-metrics .metric:first-child div {display:flex;width:100%;align-items:center;justify-content:space-between}
+ .dashboard-metrics .metric:first-child strong {margin:0}
+}
+.chat-panel {height:min(680px,calc(100dvh - 92px));overflow:auto}
+.chat-panel header {margin:0}
+.router-settings {font-size:13px;margin:0;padding:10px 0;border-bottom:1px solid var(--line)}
+.router-settings summary {color:var(--accent-text);font-weight:600}
+.router-form p {font-size:12px;line-height:1.45}
+.router-form button {font-size:12px;padding:6px 9px}
+.chat-log {min-height:105px}
+.chat-suggestions button,html[data-theme="dark"] .chat-suggestions button {font-size:13px;padding:8px 12px;color:var(--accent-text)}
+.chat-bubble {font-size:14px;line-height:1.55;padding:12px 14px}
+.chat-bubble.mine {margin-left:14%;border-radius:12px 12px 2px 12px}
+.chat-status {color:var(--ink)}
+.chat-form {padding-top:10px;border-top:1px solid var(--line)}
