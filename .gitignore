@@ -7,3 +7,5 @@ node_modules/
 *.sqlite
 *.sqlite3
 __pycache__/
+
+visual-artifacts/

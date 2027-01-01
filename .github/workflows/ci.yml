@@ -33,3 +33,36 @@ jobs:
           trap 'kill "$server" 2>/dev/null || true' EXIT
           for i in {1..20}; do curl --fail --silent http://127.0.0.1:8767/ >/dev/null && break; sleep 1; done
           python3 tests/smoke.py || { cat "$RUNNER_TEMP/sillage.log"; exit 1; }
+
+  browser-layout:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: pdo_sqlite, mbstring, curl
+          coverage: none
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install browser test runner
+        run: |
+          npm install --no-save --package-lock=false playwright@1.52.0
+          npx playwright install --with-deps chromium
+      - name: Verify layout in Chromium
+        env:
+          DB_DSN: sqlite:${{ runner.temp }}/sillage-visual.sqlite
+        run: |
+          php setup.php --demo
+          php -S 127.0.0.1:8767 -t public > "$RUNNER_TEMP/sillage-visual.log" 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          for i in {1..20}; do curl --fail --silent http://127.0.0.1:8767/ >/dev/null && break; sleep 1; done
+          node tests/visual.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: sillage-layout-screenshots
+          path: visual-artifacts/
+          if-no-files-found: ignore
