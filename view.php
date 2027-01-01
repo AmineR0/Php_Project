@@ -43,7 +43,7 @@ $tourSteps=[
 <!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Sillage · Gestion commerciale</title>
 <script src="theme.js"></script>
-<link rel="stylesheet" href="bootstrap.css"><link rel="stylesheet" href="icons.css"><link rel="stylesheet" href="sillage.css?v=2"></head><body data-page="<?=h($page)?>">
+<link rel="stylesheet" href="bootstrap.css"><link rel="stylesheet" href="icons.css"><link rel="stylesheet" href="sillage.css?v=3"></head><body data-page="<?=h($page)?>">
 <?php if(!$user): ?>
 <button type="button" class="theme-toggle login-theme" aria-label="Changer le thème"><i class="bi bi-moon" aria-hidden="true"></i><span>Thème</span></button>
 <main class="login"><form class="box" method="post"><?=$brand?><?php postFields('login')?>
@@ -104,7 +104,10 @@ $tourSteps=[
   $overdueCount=(int)queryDB('SELECT COUNT(*)'.$pendingFrom.' AND a.scheduled<?',[date('Y-m-d H:i:s')])->fetchColumn();
   $today=queryDB('SELECT a.*,l.name'.$pendingFrom.' AND a.scheduled>=? AND a.scheduled<? ORDER BY a.scheduled LIMIT 8',$todayArgs)->fetchAll();
  }else{
-  $pending=queryDB('SELECT a.*,l.name'.$pendingFrom.' ORDER BY a.scheduled')->fetchAll();
+  $kind=is_string($_GET['kind']??null)?$_GET['kind']:'all';
+  if(!in_array($kind,['all','0','1'],true))$kind='all';
+  $kindQuery=$kind==='all'?'':'&kind='.$kind;
+  $pending=queryDB('SELECT a.*,l.name'.$pendingFrom.($kind==='all'?'':' AND a.kind=?').' ORDER BY a.scheduled',$kind==='all'?[]:[$kind])->fetchAll();
   $today=array_values(array_filter($pending,fn($a)=>substr($a['scheduled'],0,10)===date('Y-m-d')));
   $overdue=array_values(array_filter($pending,fn($a)=>$a['scheduled']<date('Y-m-d H:i:s')));
  }
@@ -116,7 +119,7 @@ $tourSteps=[
  $segments=[];$offset=0;
  foreach($counts as $k=>$n){if(!$n)continue;$end=$offset+360*$n/$total;$segments[]=$colors[$k].' '.$offset.'deg '.$end.'deg';$offset=$end;}
 ?>
-<div class="metrics"><?php foreach([['people','Total leads',$total,'',0],['person-plus','Nouveaux',$counts[0],'&stage=0',1],['chat-square-text','En négociation',$counts[2],'&stage=2',2],['check2-circle','Convertis',$counts[3],'&stage=3',3]] as [$icon,$label,$n,$url,$c]):?>
+<div class="metrics dashboard-metrics"><?php foreach([['people','Total leads',$total,'',0],['person-plus','Nouveaux',$counts[0],'&stage=0',1],['chat-square-text','En négociation',$counts[2],'&stage=2',2],['check2-circle','Convertis',$counts[3],'&stage=3',3],['x-circle','Perdus',$counts[4],'&stage=4',4]] as [$icon,$label,$n,$url,$c]):?>
 <a class="box metric" href="?p=leads<?=$url?>"><i class="bi bi-<?=$icon?> s<?=$c?>"></i><div><?=$label?><strong><?=$n?></strong></div></a><?php endforeach?></div>
 <?php
  $days=[];for($i=13;$i>=0;$i--)$days[date('Y-m-d',strtotime("-$i days"))]=0;
@@ -150,15 +153,17 @@ $tourSteps=[
  $events=match($when){'overdue'=>$overdue,'today'=>$today,'day'=>array_values(array_filter($pending,fn($a)=>substr($a['scheduled'],0,10)===$selectedDay)),'upcoming'=>array_values(array_filter($pending,fn($a)=>$a['scheduled']>=date('Y-m-d H:i:s'))),default=>$pending};
 ?>
 <section class="box agenda-panel"><h2>Relances et rendez-vous</h2>
-<div class="week-heading"><a href="?p=agenda&date=<?=$monday->modify('-7 days')->format('Y-m-d')?>">← Semaine</a>
+<div class="filter-tabs" aria-label="Type de suivi"><?php foreach(['all'=>'Tous les types','0'=>'Relances','1'=>'Rendez-vous'] as $k=>$label):?>
+<a class="<?=$kind===(string)$k?'selected':''?>" href="?p=agenda&when=<?=$when?>&amp;date=<?=$selectedDay?>&amp;kind=<?=$k?>"><?=$label?></a><?php endforeach?></div>
+<div class="week-heading"><a href="?p=agenda&date=<?=$monday->modify('-7 days')->format('Y-m-d')?><?=$kindQuery?>">← Semaine</a>
 <strong><?=$monday->format('d/m')?> – <?=$monday->modify('+6 days')->format('d/m/Y')?></strong>
-<a href="?p=agenda&date=<?=$monday->modify('+7 days')->format('Y-m-d')?>">Semaine →</a></div>
+<a href="?p=agenda&date=<?=$monday->modify('+7 days')->format('Y-m-d')?><?=$kindQuery?>">Semaine →</a></div>
 <div class="week-strip"><?php foreach(['Lun','Mar','Mer','Jeu','Ven','Sam','Dim'] as $i=>$label):
  $day=$monday->modify("+$i days")->format('Y-m-d');$number=$weekCounts[$day]??0;?>
-<a class="<?=$when==='day' && $day===$selectedDay?'chosen':''?> <?=$day===date('Y-m-d')?'is-today':''?>" href="?p=agenda&when=day&date=<?=$day?>">
+<a class="<?=$when==='day' && $day===$selectedDay?'chosen':''?> <?=$day===date('Y-m-d')?'is-today':''?>" href="?p=agenda&when=day&date=<?=$day?><?=$kindQuery?>">
 <small><?=$label?></small><b><?=substr($day,-2)?></b><span aria-label="<?=$number?> action(s)"><?=$number?> <span class="week-action-label">action(s)</span></span></a><?php endforeach?></div>
 <div class="filter-tabs"><?php foreach(['all'=>'Toutes','overdue'=>'En retard','today'=>'Aujourd’hui','upcoming'=>'À venir'] as $k=>$label):?>
-<a class="<?=$when===$k?'selected':''?>" href="?p=agenda&when=<?=$k?>"><?=$label?></a><?php endforeach?></div>
+<a class="<?=$when===$k?'selected':''?>" href="?p=agenda&when=<?=$k?>&amp;date=<?=$selectedDay?><?=$kindQuery?>"><?=$label?></a><?php endforeach?></div>
 <?php if($when==='day'):?><p>Actions du <?=h($anchor->format('d/m/Y'))?></p><?php endif?>
 <?php if(!$events):?><p>Aucune action dans cette catégorie.</p><?php endif;
  $last='';foreach($events as $a):

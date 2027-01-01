@@ -2,6 +2,34 @@
 
 Sillage is a local web app for managing sales leads. It is built with PHP, MySQL and Bootstrap. The interface is in French.
 
+## Cahier des charges (EMSI — 3IIR G9)
+
+See [the functional requirements and acceptance checklist](docs/CAHIER_DES_CHARGES.md).
+MySQL is the reference database for the academic demonstration. SQLite is only
+a portable alternative for local development. The assistant and additional CRM
+tools are optional; the required workflows work without an AI service.
+
+## Start on macOS / Linux with MySQL
+
+Start your MySQL server and create a dedicated empty database (for example, via
+MySQL Workbench or the MySQL client):
+
+```sql
+CREATE DATABASE IF NOT EXISTS sillage_crm_646fbe65 CHARACTER SET utf8mb4;
+```
+
+From the project folder, run:
+
+```bash
+bash start-mysql.sh --demo
+```
+
+Enter your MySQL password (or press Enter if your local account has no password).
+For a fresh non-demo installation, use `--init` and choose the Sillage admin
+password; for a database already initialized, omit the option. Run with
+`DB_USER=your_mysql_user` if necessary. Open http://127.0.0.1:8767/.
+Use a dedicated database for demo data; existing records are not reset.
+
 ## What can I do?
 
 - **Tableau de bord** — see lead totals, status charts and upcoming work.
