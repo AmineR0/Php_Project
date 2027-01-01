@@ -16,11 +16,11 @@ function eventRow($a,$compact=false){
  <i class="bi <?=$a['kind']==1?'bi-camera-video s1':'bi-telephone s3'?>"></i>
  <div><?=h($a['name'])?><small><?=h($types[$a['kind']].' · '.$a['detail'])?></small></div><i class="bi bi-chevron-right"></i></a><?php
 }
-$brand='<a class="brand" href="./"><i class="bi bi-layers-fill"></i> Sillage</a>';
+$brand='<a class="brand" href="./"><i class="bi bi-layers"></i> Sillage</a>';
 $nav=['home'=>['grid','Tableau de bord'],'leads'=>['people','Leads'],'board'=>['columns-gap','Pipeline'],'agenda'=>['calendar4-week','Agenda'],
  'notifications'=>['bell','Notifications'],'analytics'=>['graph-up','Analyses'],'search'=>['search','Recherche'],'import'=>['upload','Import CSV'],'archive'=>['archive','Archives']];
 if($admin){$nav['users']=['person-gear','Utilisateurs'];$nav['settings']=['sliders','Champs personnalisés'];}
-$noticeCount=(int)queryDB("SELECT COUNT(*) FROM activities a JOIN leads l ON l.id=a.lead_id WHERE $scope AND l.archived=0 AND a.done=0 AND a.scheduled<?",[date('Y-m-d H:i:s',strtotime('+24 hours'))])->fetchColumn();
+$noticeCount=$user?(int)queryDB("SELECT COUNT(*) FROM activities a JOIN leads l ON l.id=a.lead_id WHERE $scope AND l.archived=0 AND a.done=0 AND a.scheduled<?",[date('Y-m-d H:i:s',strtotime('+24 hours'))])->fetchColumn():0;
 $home=$page==='home';
 $tourSteps=[
  ['.brand','Bienvenue dans Sillage','Votre espace de suivi commercial.'],
@@ -43,7 +43,7 @@ $tourSteps=[
 <!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Sillage · Gestion commerciale</title>
 <script src="theme.js"></script>
-<link rel="stylesheet" href="bootstrap.css"><link rel="stylesheet" href="icons.css"><link rel="stylesheet" href="style.css"><link rel="stylesheet" href="crm.css"><link rel="stylesheet" href="studio.css"><link rel="stylesheet" href="theme.css"><link rel="stylesheet" href="features.css"></head><body data-page="<?=h($page)?>">
+<link rel="stylesheet" href="bootstrap.css"><link rel="stylesheet" href="icons.css"><link rel="stylesheet" href="sillage.css?v=4"></head><body data-page="<?=h($page)?>">
 <?php if(!$user): ?>
 <button type="button" class="theme-toggle login-theme" aria-label="Changer le thème"><i class="bi bi-moon" aria-hidden="true"></i><span>Thème</span></button>
 <main class="login"><form class="box" method="post"><?=$brand?><?php postFields('login')?>
@@ -51,30 +51,26 @@ $tourSteps=[
 <?php if($message):?><p role="alert"><?=h($message)?></p><?php endif?>
 <label>Adresse e-mail<input type="email" name="email" required autofocus autocomplete="username"></label>
 <label>Mot de passe<input type="password" name="password" required autocomplete="current-password"></label>
-<button class="w-100">Se connecter →</button>
+<button class="w-100">Se connecter</button>
 <?php if($sqlite && is_file(__DIR__.'/data/demo.flag')):?>
 <small class="mt-4">Démo locale · admin@example.test<br>Mot de passe · Sillage-demo1</small>
 <?php endif?></form></main>
 <?php else:?>
-<aside><?=$brand?><button type="button" class="sidebar-toggle" aria-label="Réduire le menu" aria-expanded="true"><i class="bi bi-layout-sidebar"></i><span>Réduire le menu</span></button><nav aria-label="Navigation principale"><?php foreach($nav as $k=>[$icon,$title]):?>
-<a class="<?=($lead?'leads':$page)===$k?'active':''?>" href="?p=<?=$k?>" title="<?=h($title)?>"><i class="bi bi-<?=$icon?>"></i><span class="nav-label"><?=$title?></span><?php if($k==='notifications' && $noticeCount):?><span class="notice-count"><?=$noticeCount?></span><?php endif?></a>
+<a class="skip-link" href="#main-content">Aller au contenu</a><aside><?=$brand?><button type="button" class="sidebar-toggle" aria-label="Réduire le menu" aria-expanded="true"><i class="bi bi-layout-sidebar"></i><span>Réduire le menu</span></button><nav aria-label="Navigation principale"><?php foreach($nav as $k=>[$icon,$title]):?>
+<?php if(isset(['home'=>1,'search'=>1,'users'=>1][$k])):?><span class="nav-group"><?= ['home'=>'Suivi commercial','search'=>'Données','users'=>'Administration'][$k] ?></span><?php endif?>
+<a class="<?=($lead?'leads':$page)===$k?'active':''?>" <?=($lead?'leads':$page)===$k?'aria-current="page"':''?> href="?p=<?=$k?>" title="<?=h($title)?>"><i class="bi bi-<?=$icon?>"></i><span class="nav-label"><?=$title?></span><?php if($k==='notifications' && $noticeCount):?><span class="notice-count"><?=$noticeCount?></span><?php endif?></a>
 <?php endforeach?></nav>
 <form method="post" class="profile"><?php postFields('logout')?><?=avatar($user['name'],3)?><div><?=h($user['name'])?><small><?=$admin?'Administrateur':'Commercial'?></small></div><button class="plain" title="Déconnexion" aria-label="Déconnexion"><i class="bi bi-box-arrow-right"></i></button></form></aside>
-<main class="content">
-<header><div><h1><?=h($lead?$lead['name']:$nav[$page][1])?></h1>
+<main class="content" id="main-content">
+<header><div><h1><?=h($lead?$lead['name']:($page==='leads' && isset($_GET['new'])?'Nouveau lead':$nav[$page][1]))?></h1>
 <?php if($home):?><small><?=['Dimanche','Lundi','Mardi','Mercredi','Jeudi','Vendredi','Samedi'][date('w')].' '.date('d/m/Y')?></small><?php endif?></div>
 <div class="header-actions"><form class="quick-search" method="get"><input type="hidden" name="p" value="search"><input name="q" placeholder="Recherche globale" aria-label="Recherche globale" required><button aria-label="Rechercher"><i class="bi bi-search"></i></button></form>
 <button type="button" class="theme-toggle" aria-label="Changer le thème"><i class="bi bi-moon" aria-hidden="true"></i><span>Thème</span></button>
-<button type="button" class="button tour-restart"><i class="bi bi-compass"></i> Visite guidée</button>
+<button type="button" class="button tour-restart" title="Visite guidée" aria-label="Visite guidée"><i class="bi bi-compass"></i><span>Visite guidée</span></button>
+<button type="button" class="chat-launch" title="Assistant" aria-label="Assistant" aria-expanded="false" aria-controls="chat-panel"><i class="bi bi-chat-dots" aria-hidden="true"></i><span>Assistant</span></button>
 <?php if($lead):?><a href="?p=leads">← Les leads</a>
-<?php elseif($page!=='users' && !isset($_GET['new'])):?><a class="button new-lead" href="?p=leads&new=1"><i class="bi bi-plus-lg"></i> Nouveau lead</a><?php endif?></div></header>
+<?php elseif(!in_array($page,['users','settings','import'],true) && !isset($_GET['new'])):?><a class="button new-lead" href="?p=leads&new=1"><i class="bi bi-plus-lg"></i> Nouveau lead</a><?php endif?></div></header>
 <?php if($message):?><p class="alert alert-info" role="status"><?=h($message)?></p><?php endif?>
-<?php if($home):?>
-<section class="welcome-banner"><div><span class="eyebrow">ESPACE COMMERCIAL</span>
-<h2>Bonjour <?=h(explode(' ',$user['name'])[0])?> 👋</h2>
-<p>Votre activité commerciale en un coup d’œil.</p></div>
-<a href="?p=board" class="banner-link">Explorer le pipeline <i class="bi bi-arrow-right"></i></a></section>
-<?php endif?>
 <?php if($page==='board'):
  $boardRows=queryDB("SELECT l.id,l.name,l.company,l.stage,u.name owner,COALESCE(d.priority,0) priority,
   (SELECT MAX(a.scheduled) FROM activities a WHERE a.lead_id=l.id AND a.done=1) last_contact,
@@ -101,18 +97,29 @@ $tourSteps=[
 </section>
 <?php endif?>
 <?php if($home || $page==='agenda'):
- $pending=queryDB("SELECT a.*,l.name FROM activities a JOIN leads l ON l.id=a.lead_id WHERE $scope AND l.archived=0 AND a.done=0 ORDER BY scheduled")->fetchAll();
- $today=array_values(array_filter($pending,fn($a)=>substr($a['scheduled'],0,10)===date('Y-m-d')));
- $overdue=array_values(array_filter($pending,fn($a)=>$a['scheduled']<date('Y-m-d H:i:s')));
+ $pendingFrom=" FROM activities a JOIN leads l ON l.id=a.lead_id WHERE $scope AND l.archived=0 AND a.done=0";
+ if($home){
+  $todayArgs=[date('Y-m-d 00:00:00'),date('Y-m-d 00:00:00',strtotime('tomorrow'))];
+  $todayCount=(int)queryDB('SELECT COUNT(*)'.$pendingFrom.' AND a.scheduled>=? AND a.scheduled<?',$todayArgs)->fetchColumn();
+  $overdueCount=(int)queryDB('SELECT COUNT(*)'.$pendingFrom.' AND a.scheduled<?',[date('Y-m-d H:i:s')])->fetchColumn();
+  $today=queryDB('SELECT a.*,l.name'.$pendingFrom.' AND a.scheduled>=? AND a.scheduled<? ORDER BY a.scheduled LIMIT 8',$todayArgs)->fetchAll();
+ }else{
+  $kind=is_string($_GET['kind']??null)?$_GET['kind']:'all';
+  if(!in_array($kind,['all','0','1'],true))$kind='all';
+  $kindQuery=$kind==='all'?'':'&kind='.$kind;
+  $pending=queryDB('SELECT a.*,l.name'.$pendingFrom.($kind==='all'?'':' AND a.kind=?').' ORDER BY a.scheduled',$kind==='all'?[]:[$kind])->fetchAll();
+  $today=array_values(array_filter($pending,fn($a)=>substr($a['scheduled'],0,10)===date('Y-m-d')));
+  $overdue=array_values(array_filter($pending,fn($a)=>$a['scheduled']<date('Y-m-d H:i:s')));
+ }
  if($home):
  $counts=array_fill(0,count($stages),0);
  foreach(queryDB("SELECT stage,COUNT(*) n FROM leads l WHERE $scope AND archived=0 GROUP BY stage") as $row)$counts[$row['stage']]=$row['n'];
  $total=array_sum($counts);
- $colors=['#5586ef','#9272e5','#efa63b','#12a47d','#eb7380'];
+ $colors=['#607da6','#77858f','#b78a43','#618669','#b66c70'];
  $segments=[];$offset=0;
  foreach($counts as $k=>$n){if(!$n)continue;$end=$offset+360*$n/$total;$segments[]=$colors[$k].' '.$offset.'deg '.$end.'deg';$offset=$end;}
 ?>
-<div class="metrics"><?php foreach([['people','Total leads',$total,'',0],['person-plus','Nouveaux',$counts[0],'&stage=0',1],['chat-square-text','En négociation',$counts[2],'&stage=2',2],['check2-circle','Convertis',$counts[3],'&stage=3',3]] as [$icon,$label,$n,$url,$c]):?>
+<div class="metrics dashboard-metrics"><?php foreach([['people','Total leads',$total,'',0],['person-plus','Nouveaux',$counts[0],'&stage=0',0],['chat-square-text','En négociation',$counts[2],'&stage=2',2],['check2-circle','Convertis',$counts[3],'&stage=3',3],['x-circle','Perdus',$counts[4],'&stage=4',4]] as [$icon,$label,$n,$url,$c]):?>
 <a class="box metric" href="?p=leads<?=$url?>"><i class="bi bi-<?=$icon?> s<?=$c?>"></i><div><?=$label?><strong><?=$n?></strong></div></a><?php endforeach?></div>
 <?php
  $days=[];for($i=13;$i>=0;$i--)$days[date('Y-m-d',strtotime("-$i days"))]=0;
@@ -120,17 +127,19 @@ $tourSteps=[
   if(isset($days[$row['day']]))$days[$row['day']]=(int)$row['n'];
  $maxDay=max(1,...array_values($days));
 ?>
-<section class="box trend-panel"><h2>Acquisition des leads <small>14 derniers jours</small> <a href="?p=analytics">Analyses →</a></h2>
+<div class="dashboard-insights"><a class="insight" href="?p=analytics"><span>Taux de conversion</span><b><?=$total?round(100*$counts[3]/$total,1):0?> %</b><small>Parmi les leads actifs</small></a><a class="insight overdue" href="?p=agenda&when=overdue"><span>Actions en retard</span><b><?=$overdueCount?></b><small>Actions à traiter</small></a><a class="insight" href="?p=agenda&when=today"><span>Actions aujourd’hui</span><b><?=$todayCount?></b><small>Relances et rendez-vous</small></a></div>
+<div class="dashboard-charts"><section class="box trend-panel"><h2>Acquisition des leads <small>14 derniers jours</small> <a href="?p=analytics">Analyses →</a></h2>
 <div class="trend-bars"><?php foreach($days as $day=>$n):?>
 <div class="trend-day" title="<?=date('d/m',strtotime($day))?> · <?=$n?> lead(s)">
 <span><?=$n?></span><i style="height:<?=max(3,round(100*$n/$maxDay))?>%"></i>
 <small><?=date('d',strtotime($day))?></small></div><?php endforeach?></div></section>
-<div class="split"><section class="box"><h2>Répartition des leads</h2><div class="chart">
-<div class="ring" style="background:<?=$total?'conic-gradient('.implode(',',$segments).')':'#eee'?>"><div><strong><?=$total?></strong>Leads</div></div>
-<div class="legend"><?php foreach($stages as $k=>$stage):?><a href="?p=leads&stage=<?=$k?>"><b style="background:<?=$colors[$k]?>"></b><?=$stage?><span><?=$counts[$k]?></span></a><?php endforeach?></div></div></section>
+<section class="box"><h2>Répartition des leads</h2><div class="chart">
+<div class="ring" style="background:<?=$total?'conic-gradient('.implode(',',$segments).')':'var(--line)'?>"><div><strong><?=$total?></strong>Leads</div></div>
+<div class="legend"><?php foreach($stages as $k=>$stage):?><a href="?p=leads&stage=<?=$k?>"><b style="background:<?=$colors[$k]?>"></b><?=$stage?><span><?=$counts[$k]?></span></a><?php endforeach?></div></div></section></div>
 <section class="box dashboard-today"><h2>Aujourd’hui <a href="?p=agenda">Agenda →</a></h2>
 <?php if(!$today):?><p>Aucune action prévue aujourd’hui.</p><?php endif;foreach($today as $a)eventRow($a,true)?>
-<a class="overdue-link" href="?p=agenda&when=overdue"><?=$overdue?count($overdue).' action(s) en retard':'Aucune action en retard'?> →</a></section></div>
+<?php if($todayCount>count($today)):?><a href="?p=agenda&when=today">Voir les <?=$todayCount?> actions →</a><?php endif?>
+<a class="overdue-link" href="?p=agenda&when=overdue"><?=$overdueCount?$overdueCount.' action(s) en retard':'Aucune action en retard'?> →</a></section>
 <?php else:
  $when=is_string($_GET['when']??null)?$_GET['when']:'all';
  if(!in_array($when,['all','overdue','today','upcoming','day'],true))$when='all';
@@ -144,15 +153,17 @@ $tourSteps=[
  $events=match($when){'overdue'=>$overdue,'today'=>$today,'day'=>array_values(array_filter($pending,fn($a)=>substr($a['scheduled'],0,10)===$selectedDay)),'upcoming'=>array_values(array_filter($pending,fn($a)=>$a['scheduled']>=date('Y-m-d H:i:s'))),default=>$pending};
 ?>
 <section class="box agenda-panel"><h2>Relances et rendez-vous</h2>
-<div class="week-heading"><a href="?p=agenda&date=<?=$monday->modify('-7 days')->format('Y-m-d')?>">← Semaine</a>
+<div class="filter-tabs" aria-label="Type de suivi"><?php foreach(['all'=>'Tous les types','0'=>'Relances','1'=>'Rendez-vous'] as $k=>$label):?>
+<a class="<?=$kind===(string)$k?'selected':''?>" href="?p=agenda&when=<?=$when?>&amp;date=<?=$selectedDay?>&amp;kind=<?=$k?>"><?=$label?></a><?php endforeach?></div>
+<div class="week-heading"><a href="?p=agenda&date=<?=$monday->modify('-7 days')->format('Y-m-d')?><?=$kindQuery?>">← Semaine</a>
 <strong><?=$monday->format('d/m')?> – <?=$monday->modify('+6 days')->format('d/m/Y')?></strong>
-<a href="?p=agenda&date=<?=$monday->modify('+7 days')->format('Y-m-d')?>">Semaine →</a></div>
+<a href="?p=agenda&date=<?=$monday->modify('+7 days')->format('Y-m-d')?><?=$kindQuery?>">Semaine →</a></div>
 <div class="week-strip"><?php foreach(['Lun','Mar','Mer','Jeu','Ven','Sam','Dim'] as $i=>$label):
  $day=$monday->modify("+$i days")->format('Y-m-d');$number=$weekCounts[$day]??0;?>
-<a class="<?=$when==='day' && $day===$selectedDay?'chosen':''?> <?=$day===date('Y-m-d')?'is-today':''?>" href="?p=agenda&when=day&date=<?=$day?>">
-<small><?=$label?></small><b><?=substr($day,-2)?></b><span><?=$number?> action(s)</span></a><?php endforeach?></div>
+<a class="<?=$when==='day' && $day===$selectedDay?'chosen':''?> <?=$day===date('Y-m-d')?'is-today':''?>" href="?p=agenda&when=day&date=<?=$day?><?=$kindQuery?>">
+<small><?=$label?></small><b><?=substr($day,-2)?></b><span aria-label="<?=$number?> action(s)"><?=$number?> <span class="week-action-label">action(s)</span></span></a><?php endforeach?></div>
 <div class="filter-tabs"><?php foreach(['all'=>'Toutes','overdue'=>'En retard','today'=>'Aujourd’hui','upcoming'=>'À venir'] as $k=>$label):?>
-<a class="<?=$when===$k?'selected':''?>" href="?p=agenda&when=<?=$k?>"><?=$label?></a><?php endforeach?></div>
+<a class="<?=$when===$k?'selected':''?>" href="?p=agenda&when=<?=$k?>&amp;date=<?=$selectedDay?><?=$kindQuery?>"><?=$label?></a><?php endforeach?></div>
 <?php if($when==='day'):?><p>Actions du <?=h($anchor->format('d/m/Y'))?></p><?php endif?>
 <?php if(!$events):?><p>Aucune action dans cette catégorie.</p><?php endif;
  $last='';foreach($events as $a):
@@ -188,7 +199,7 @@ $tourSteps=[
 <?php endif?>
 <div class="table-responsive"><table><thead><tr><th>Lead</th><th>Entreprise</th><th>Statut</th><th>Responsable</th><th>Création</th><th></th></tr></thead>
 <tbody><?php foreach($rows as $r):?><tr><td><a href="?id=<?=$r['id']?>"><?=avatar($r['name'],$r['id'])?> <?=h($r['name'])?></a>
-<small>Score <?=crmScore($r['stage'],$r['priority'],$r['last_contact'],$r['next_action'])?> · <?=h($r['tags']??'')?></small></td>
+<small>Score <?=crmScore($r['stage'],$r['priority'],$r['last_contact'],$r['next_action'])?><?php if(!empty($r['tags'])):?> · <?=h($r['tags'])?><?php endif?></small></td>
 <td><?=h($r['company']?:'—')?></td><td><span class="pill s<?=$r['stage']?>"><?=$stages[$r['stage']]?></span></td>
 <td><?=h($r['owner'])?></td><td><?=date('d/m/Y',strtotime($r['created_at']))?></td><td><a aria-label="Ouvrir la fiche" href="?id=<?=$r['id']?>">›</a></td></tr><?php endforeach?></tbody></table></div>
 <?php if(!$rows):?><p class="empty-state">Aucun résultat.</p><?php endif?>
@@ -208,13 +219,18 @@ $tourSteps=[
 <div class="tour-controls"><button type="button" class="tour-skip plain">Passer</button>
 <div><button type="button" class="tour-back plain">Précédent</button><button type="button" class="tour-next">Suivant</button></div></div></dialog>
 <script src="tour.js" defer></script>
-<button type="button" class="chat-launch" aria-expanded="false" aria-controls="chat-panel">✦ Assistant</button>
+
 <section class="chat-panel" id="chat-panel" hidden aria-label="Sillage assistant">
-<header><div><b>Sillage Assistant</b><small>OpenRouter</small></div><button type="button" class="chat-close" aria-label="Close">×</button></header>
+<header><div><b>Sillage Assistant</b><small class="chat-mode">Assistant CRM</small></div><div class="chat-header-actions"><button type="button" class="chat-clear secondary-button" title="Nouvelle conversation" aria-label="Nouvelle conversation"><i class="bi bi-plus-lg" aria-hidden="true"></i></button><button type="button" class="chat-close" aria-label="Fermer">×</button></div></header>
+<?php if($admin):?><details class="router-settings"><summary>Connexion IA</summary>
+<form class="router-form"><label>Clé OpenRouter pour cette session<input type="password" name="router_key" autocomplete="off" placeholder="Laisser vide pour tester la clé du serveur"></label>
+<p>Le test envoie uniquement un message technique. Ensuite, OpenRouter reçoit la conversation et les données CRM utiles. Utilisez des données fictives pour la démo.</p>
+<button type="submit">Tester la connexion</button> <button type="button" class="secondary-button forget-key" hidden>Retirer ma clé</button></form></details><?php endif?>
 <div class="chat-log" role="log" aria-live="polite"><p class="chat-bubble">Bonjour ! Comment puis-je vous aider ?</p></div>
-<form class="chat-form" data-owner="<?=(int)$user['id']?>"><input type="hidden" name="token" value="<?=h($token)?>">
-<label class="visually-hidden" for="chat-input">Message</label><textarea id="chat-input" maxlength="4000" required placeholder="Votre message…"></textarea>
+<p class="chat-status" role="status"></p>
+<form class="chat-form" data-lead-id="<?= $lead?(int)$lead['id']:0 ?>"><input type="hidden" name="token" value="<?=h($token)?>">
+<label class="visually-hidden" for="chat-input">Message</label><textarea id="chat-input" maxlength="4000" required placeholder="Demandez une action ou une information…"></textarea>
 <button type="submit">Envoyer</button></form></section>
-<link rel="stylesheet" href="chat.css"><script src="chat.js" defer></script>
+<script src="chat.js?v=4" defer></script>
 <script src="crm-ui.js" defer></script>
 <?php endif?></body></html>

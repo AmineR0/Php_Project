@@ -53,7 +53,7 @@
   if (chat) {
     const suggestions = document.createElement('div');
     suggestions.className = 'chat-suggestions';
-    for (const text of ['Qui relancer aujourd’hui ?', 'Quels leads sont inactifs depuis 30 jours ?', 'Résume les conversions de l’équipe']) {
+    for (const text of ['Statistiques', 'Qui relancer aujourd’hui ?', 'Rechercher Omar', 'Créer lead Ahmed, ahmed@example.test']) {
       const button = document.createElement('button');
       button.type = 'button';
       button.textContent = text;

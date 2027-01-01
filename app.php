@@ -1,12 +1,11 @@
 <?php
+require __DIR__.'/security.php';
+securityHeaders();
+startSecureSession();
 require __DIR__.'/db.php';
 require __DIR__.'/crm_features.php';
 require __DIR__.'/crm_actions.php';
-crmSchema();
-session_name('sillage');
-session_start(['cookie_httponly'=>true,'cookie_samesite'=>'Lax','use_strict_mode'=>true]);
-header('Cache-Control: no-store');
-header("Content-Security-Policy: default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'; form-action 'self'");
+crmEnsureSchema();
 $token=$_SESSION['token']??=bin2hex(random_bytes(32));
 function h($x){return htmlspecialchars((string)$x,ENT_QUOTES,'UTF-8');}
 function go($url,$message=''){
@@ -17,7 +16,7 @@ function check($ok,$message='Opération impossible.'){
  if(!$ok) throw new DomainException($message);
 }
 function field($key,$max=120,$required=false){
- $value=trim((string)($_POST[$key]??''));
+ $value=trim(postText($key));
  check(mb_strlen($value)<=$max && (!$required || $value!==''),'Champ manquant ou trop long.');
  return $value;
 }
@@ -29,28 +28,42 @@ function emailField($required=false){
 $user=queryDB('SELECT id,name,admin FROM users WHERE id=? AND active=1',[$_SESSION['uid']??0])->fetch();
 $admin=$user && $user['admin'];
 $scope=$admin?'1=1':'l.owner_id='.(int)($user['id']??0);
-$id=(int)($_GET['id']??0);
+$id=is_scalar($_GET['id']??null)?max(0,(int)$_GET['id']):0;
 $lead=$id && $user ? queryDB("SELECT l.*,u.name owner FROM leads l JOIN users u ON u.id=l.owner_id WHERE l.id=? AND $scope",[$id])->fetch():null;
 $message=$_SESSION['message']??'';
 unset($_SESSION['message']);
 if($_SERVER['REQUEST_METHOD']==='POST'){
+ // Assistant endpoints always return JSON, including expired sessions or malformed requests.
+ $chatAction=$_POST['action']??null;
+ if(is_string($chatAction) && in_array($chatAction,['chat','chat_connect','chat_disconnect','chat_state','chat_apply','chat_cancel','chat_clear'],true)){
+  require __DIR__.'/chatbot.php';
+  if(!$user || !validCsrf($token,$_POST['token']??null))assistantJson(['error'=>'Session expirée. Actualisez la page.'],403);
+  assistantHandle($chatAction,$user);
+ }
  try{
-  check(hash_equals($token,$_POST['token']??''),'Session expirée. Actualisez la page.');
+  check(validCsrf($token,$_POST['token']??null),'Session expirée. Actualisez la page.');
   $action=field('action');
   if($action==='login'){
-   $account=queryDB('SELECT * FROM users WHERE email=? AND active=1',[emailField(true)])->fetch();
-   check($account && password_verify($_POST['password'],$account['password_hash']),'Identifiants incorrects ou compte désactivé.');
+   $attempts=array_values(array_filter($_SESSION['login_attempts']??[],fn($t)=>$t>time()-300));
+   check(count($attempts)<5,'Trop de tentatives. Réessayez dans quelques minutes.');
+   $mail=emailField(true);
+   $password=postText('password');
+   $account=queryDB('SELECT * FROM users WHERE email=? AND active=1',[$mail])->fetch();
+   // Verify even for an unknown account to reduce timing differences.
+   $hash=$account['password_hash']??'$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi';
+   $valid=strlen($password)<=72 && password_verify($password,$hash);
+   if(!$account || !$valid){
+    $attempts[]=time();$_SESSION['login_attempts']=$attempts;
+    check(false,'Identifiants incorrects ou compte désactivé.');
+   }
+   if(password_needs_rehash($hash,PASSWORD_DEFAULT))
+    queryDB('UPDATE users SET password_hash=? WHERE id=?',[password_hash($password,PASSWORD_DEFAULT),$account['id']]);
    session_regenerate_id(true);
-   $_SESSION=['uid'=>$account['id']];
+   $_SESSION=['uid'=>$account['id'],'last_seen'=>time()];
    go('./');
   }
-  if($action==='logout'){session_destroy();header('Location: ./');exit;}
+  if($action==='logout'){endSecureSession();header('Location: ./',true,303);exit;}
   check($user);
-  if($action==='chat'){
-   session_write_close();
-   require __DIR__.'/chatbot.php';
-   chatbotReply($scope);
-  }
   if($action==='user'){
    check($admin);
    $uid=(int)field('uid');
@@ -60,7 +73,7 @@ if($_SERVER['REQUEST_METHOD']==='POST'){
    $active=isset($_POST['active'])?1:0;
    check($uid!=$user['id'] || ($role && $active),'Gardez votre compte administrateur actif.');
    check(!queryDB('SELECT id FROM users WHERE email=? AND id<>?',[$mail,$uid])->fetch(),'Adresse déjà utilisée.');
-   $pwd=$_POST['password']??'';
+   $pwd=postText('password');
    check(($uid && $pwd==='') || (strlen($pwd)>=10 && strlen($pwd)<=72),'Mot de passe de 10 à 72 octets requis.');
    if($uid){
     $values=[$name,$mail,$role,$active];
@@ -95,6 +108,7 @@ if($_SERVER['REQUEST_METHOD']==='POST'){
    $phone=$values['phone']??$lead['phone'];
    check($mail!=='' || $phone!=='','Indiquez un téléphone ou une adresse e-mail.');
    check($phone==='' || preg_match('/^[+0-9 ().-]+$/',$phone) && strlen(preg_replace('/\D/','',$phone))>=6,'Téléphone invalide.');
+   check(!crmDuplicate((string)$mail,(string)$phone,$scope,$id),'Un contact avec cet e-mail ou téléphone existe déjà.');
    $sets=array_map(fn($key)=>$key.'=?',array_keys($values));
    queryDB('UPDATE leads SET '.implode(',',$sets).' WHERE id=?',[...array_values($values),$id]);
    go('?id='.$id,'Lead enregistré.');
@@ -143,7 +157,7 @@ if($_SERVER['REQUEST_METHOD']==='POST'){
  }catch(DomainException $e){$message=$e->getMessage();}
 }
 if($id && $user && !$lead){http_response_code(404);$message='Fiche inaccessible.';}
-$page=$lead?'detail':($_GET['p']??'home');
+$page=$lead?'detail':(is_string($_GET['p']??null)?$_GET['p']:'home');
 if(!in_array($page,['detail','home','leads','board','agenda','archive','users','analytics','search','notifications','import','settings']) || (in_array($page,['users','settings'],true)&&!$admin) || ($page==='detail'&&!$lead)) $page='home';
 require __DIR__.'/lead_filters.php';
 if($user && $page==='leads' && ($_GET['export']??'')==='csv'){
@@ -156,7 +170,7 @@ if($user && $page==='leads' && ($_GET['export']??'')==='csv'){
  fputcsv($out,['Nom','Entreprise','E-mail','Téléphone','Source','Statut','Notes','Créé le','Responsable'],';','"','');
  foreach(queryDB($sql.' ORDER BY '.$order,$params) as $row){
   $row['stage']=$stages[$row['stage']];
-  fputcsv($out,array_values($row),';','"','');
+  fputcsv($out,array_map('csvSafe',array_values($row)),';','"','');
  }
  fclose($out);exit;
 }

@@ -85,11 +85,17 @@ if($page==='analytics'):
 <div class="actions"><form method="post"><?php postFields('import_commit')?><button>Importer</button></form>
 <form method="post"><?php postFields('import_cancel')?><button>Annuler</button></form></div></section><?php endif?>
 <?php elseif($page==='settings' && $admin):?>
-<section class="box feature-panel"><h2>Champs personnalisés</h2>
-<p>Ces champs apparaissent sur chaque fiche de lead.</p>
-<?php foreach(queryDB('SELECT id,label FROM custom_fields ORDER BY id') as $f):?>
-<div class="analysis-row"><b><?=h($f['label'])?></b><form method="post"><?php postFields('remove_field')?>
-<input type="hidden" name="field_id" value="<?=$f['id']?>"><button>Supprimer</button></form></div><?php endforeach?>
-<form method="post"><?php postFields('custom_field')?><label>Nom du champ <input name="label" maxlength="120" required></label>
-<button>Ajouter</button></form></section>
+<div class="settings-layout"><section class="box feature-panel">
+<h2>Champs existants</h2>
+<?php $fields=queryDB('SELECT id,label FROM custom_fields ORDER BY id')->fetchAll(); ?>
+<?php if(!$fields):?><p class="empty-state">Aucun champ personnalisé.</p><?php endif?>
+<div class="settings-list">
+<?php foreach($fields as $f):?>
+<div class="settings-row"><b><?=h($f['label'])?></b><form method="post"><?php postFields('remove_field')?>
+<input type="hidden" name="field_id" value="<?=$f['id']?>"><button class="danger-button">Supprimer</button></form></div><?php endforeach?>
+</div></section>
+<section class="box feature-panel"><h2>Ajouter un champ</h2>
+<p>Ce champ apparaîtra sur chaque fiche de lead.</p>
+<form method="post"><?php postFields('custom_field')?><label>Nom du champ <input name="label" maxlength="120" placeholder="Ex. Secteur d’activité" required></label>
+<button><i class="bi bi-plus-lg" aria-hidden="true"></i> Ajouter le champ</button></form></section></div>
 <?php endif?>

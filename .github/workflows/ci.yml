@@ -1,0 +1,110 @@
+name: Sillage quality checks
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        php: ['8.2', '8.3']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          extensions: pdo_sqlite, pdo_mysql, mbstring, curl
+          coverage: none
+      - name: PHP and JavaScript syntax
+        run: |
+          find . -name '*.php' -print0 | xargs -0 -n1 php -l
+          for file in public/*.js; do node --check "$file"; done
+      - name: Unit checks
+        run: php tests/unit.php
+      - name: Create isolated SQLite demo and test HTTP workflows
+        env:
+          DB_DSN: sqlite:${{ runner.temp }}/sillage-test.sqlite
+        run: |
+          php setup.php --demo
+          php -S 127.0.0.1:8767 -t public > "$RUNNER_TEMP/sillage.log" 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          for i in {1..20}; do curl --fail --silent http://127.0.0.1:8767/ >/dev/null && break; sleep 1; done
+          python3 tests/smoke.py || { cat "$RUNNER_TEMP/sillage.log"; exit 1; }
+          python3 tests/assistant_http.py || { cat "$RUNNER_TEMP/sillage.log"; exit 1; }
+          php tests/assistant_actions.php
+
+  mysql:
+    runs-on: ubuntu-24.04
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: local_ci_only
+          MYSQL_DATABASE: sillage_test
+          MYSQL_USER: sillage
+          MYSQL_PASSWORD: local_ci_only
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h localhost"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=12
+    env:
+      DB_DSN: mysql:host=127.0.0.1;port=3306;dbname=sillage_test;charset=utf8mb4
+      DB_USER: sillage
+      DB_PASS: local_ci_only
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: pdo_mysql, mbstring, curl
+          coverage: none
+      - name: Initialize MySQL and exercise real CRM workflows
+        run: |
+          php setup.php --demo
+          php setup.php --demo
+          php -S 127.0.0.1:8767 -t public > "$RUNNER_TEMP/sillage-mysql.log" 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          for i in {1..20}; do curl --fail --silent http://127.0.0.1:8767/ >/dev/null && break; sleep 1; done
+          python3 tests/smoke.py || { cat "$RUNNER_TEMP/sillage-mysql.log"; exit 1; }
+          python3 tests/assistant_http.py || { cat "$RUNNER_TEMP/sillage-mysql.log"; exit 1; }
+          php tests/assistant_actions.php
+
+  browser-layout:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: pdo_sqlite, mbstring, curl
+          coverage: none
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install browser test runner
+        run: |
+          npm install --no-save --package-lock=false playwright@1.52.0
+          npx playwright install --with-deps chromium
+      - name: Verify layout in Chromium
+        env:
+          DB_DSN: sqlite:${{ runner.temp }}/sillage-visual.sqlite
+        run: |
+          php setup.php --demo
+          php -S 127.0.0.1:8767 -t public > "$RUNNER_TEMP/sillage-visual.log" 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          for i in {1..20}; do curl --fail --silent http://127.0.0.1:8767/ >/dev/null && break; sleep 1; done
+          node tests/visual.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: sillage-layout-screenshots
+          path: visual-artifacts/
+          if-no-files-found: ignore

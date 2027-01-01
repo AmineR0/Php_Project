@@ -81,13 +81,19 @@ inputField('Source','source',$data['source']??'');?>
 $items=queryDB('SELECT a.*,u.name author FROM activities a JOIN users u ON u.id=a.author_id WHERE lead_id=? ORDER BY done, CASE WHEN done=0 THEN scheduled END ASC,scheduled DESC',[$id])->fetchAll();?>
 <?php $history=is_string($_GET['history']??null)?$_GET['history']:'all';
 if(!in_array($history,['all','open','done'],true))$history='all';
+$kind=is_string($_GET['kind']??null)?$_GET['kind']:'all';
+if(!in_array($kind,['all','0','1','2'],true))$kind='all';
+$kindQuery=$kind==='all'?'':'&amp;kind='.$kind;
 $allItems=$items;
+if($kind!=='all')$items=array_values(array_filter($items,fn($a)=>(string)$a['kind']===$kind));
 if($history!=='all')$items=array_values(array_filter($items,fn($a)=>(bool)$a['done']===($history==='done')));
 $next=array_values(array_filter($allItems,fn($a)=>!$a['done']));?>
 <section class="box activity-history"><h2>Suivi et historique</h2>
 <?php if($next && !$locked):?><p class="next-action">Prochaine action · <?=date('d/m/Y H:i',strtotime($next[0]['scheduled']))?> · <?=h($types[$next[0]['kind']])?></p><?php endif?>
-<div class="filter-tabs"><?php foreach(['all'=>'Tout','open'=>'À faire','done'=>'Terminé'] as $key=>$label):?>
-<a class="<?=$history===$key?'selected':''?>" href="?id=<?=$id?>&history=<?=$key?>"><?=$label?></a><?php endforeach?></div>
+<div class="filter-tabs" aria-label="Type de suivi"><?php foreach(['all'=>'Tous les types','0'=>'Relances','1'=>'Rendez-vous','2'=>'Interactions'] as $key=>$label):?>
+<a class="<?=$kind===(string)$key?'selected':''?>" href="?id=<?=$id?>&amp;history=<?=$history?>&amp;kind=<?=$key?>"><?=$label?></a><?php endforeach?></div>
+<div class="filter-tabs" aria-label="État du suivi"><?php foreach(['all'=>'Tout','open'=>'À faire','done'=>'Terminé'] as $key=>$label):?>
+<a class="<?=$history===$key?'selected':''?>" href="?id=<?=$id?>&history=<?=$key?><?=$kindQuery?>"><?=$label?></a><?php endforeach?></div>
 <?php if(!$items)echo '<p>Aucune activité correspondante.</p>';
 foreach($items as $a):?>
 <article><b><?=$types[$a['kind']]?> · <?=date('d/m/Y H:i',strtotime($a['scheduled']))?></b>

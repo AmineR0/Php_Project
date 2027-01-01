@@ -2,6 +2,34 @@
 
 Sillage is a local web app for managing sales leads. It is built with PHP, MySQL and Bootstrap. The interface is in French.
 
+## Cahier des charges (EMSI — 3IIR G9)
+
+See [the functional requirements and acceptance checklist](docs/CAHIER_DES_CHARGES.md).
+MySQL is the reference database for the academic demonstration. SQLite is only
+a portable alternative for local development. The assistant and additional CRM
+tools are optional; the required workflows work without an AI service.
+
+## Start on macOS / Linux with MySQL
+
+Start your MySQL server and create a dedicated empty database (for example, via
+MySQL Workbench or the MySQL client):
+
+```sql
+CREATE DATABASE IF NOT EXISTS sillage_crm_646fbe65 CHARACTER SET utf8mb4;
+```
+
+From the project folder, run:
+
+```bash
+bash start-mysql.sh --demo
+```
+
+Enter your MySQL password (or press Enter if your local account has no password).
+For a fresh non-demo installation, use `--init` and choose the Sillage admin
+password; for a database already initialized, omit the option. Run with
+`DB_USER=your_mysql_user` if necessary. Open http://127.0.0.1:8767/.
+Use a dedicated database for demo data; existing records are not reset.
+
 ## What can I do?
 
 - **Tableau de bord** — see lead totals, status charts and upcoming work.
@@ -27,12 +55,6 @@ Administrators can see all leads. Commercial users see their own leads.
 ### 2. Open the project folder
 
 Open PowerShell in the folder containing `start-mysql.ps1`, `app.php` and `public`.
-
-For the existing project on this computer, use
-
-```powershell
-Set-Location "C:\Users\azert\Documents\projets\MonP\projet.php\Php_Project"
-```
 
 ### 3. Start Sillage
 
@@ -129,28 +151,58 @@ The Windows MySQL launcher always selects MySQL.
 | Old styles appear | Refresh the page with `Ctrl+F5`. |
 | Login does not work | Check whether you are using the Sillage account for the selected database. |
 
-## AI assistant
+## Sillage Assistant / Copilot
 
-Sillage Assistant uses OpenRouter. Open **✦ Assistant** after signing in.
-You can ask it to create or edit a lead, change its status, archive or restore
-it, schedule a reminder or appointment, or complete an activity. Provide the
-lead ID (and activity ID when completing a follow-up). Ask it to open a lead
-search by name, company or status. Review each proposal and click
-**Confirmer** to save changes, or **Ouvrir les résultats** to open a search.
-The assistant receives a limited snapshot of leads and pending actions within
-the signed in user's existing access. Common questions about today, tomorrow,
-overdue actions and inactivity are filtered before the snapshot is sent.
-Results are limited to 60 leads and 40 pending actions.
+Open **Assistant** from the header. Chat history stays available across page
+navigation during the signed-in session. The assistant can search and analyze
+actual CRM data, open CRM pages, propose up to 10 modifications in one batch
+(create/edit leads, change status, reassign, archive/restore, update priority,
+value, tags and custom fields, schedule/edit/complete/reopen follow-ups).
+Administrators can also manage custom-field definitions and user accounts.
+Passwords are entered only in the confirmation form and never sent to OpenRouter.
+Changes require a confirmation, are rechecked against the signed-in user's role,
+and are executed as an all-or-nothing database transaction. The assistant never
+runs arbitrary SQL, permanently deletes leads, or sends emails/SMS.
 
-Each installation needs its own OpenRouter API key. Set the
-`OPENROUTER_API_KEY` environment variable before starting PHP, or place the key
-in `data/openrouter.key` on your local computer. The `data/` folder is excluded
-from Git. Do not add the key to the repository.
+### Local mode (no API key needed)
 
-PHP needs the cURL extension. The default model is `openrouter/free`.
-Set `OPENROUTER_MODEL` to another OpenRouter model ID to change it.
-Chat messages and the CRM snapshot are sent to OpenRouter to generate replies.
-Review your organization's data sharing requirements before enabling the assistant.
+Basic explicit commands work without an external provider, including:
+
+- `stats`, `find Omar`, `today`, `open pipeline`, `export csv`
+- `create lead Ahmed, ahmed@example.test`
+- `move #1 to converted`
+- `edit #1 company: Atlas` or `edit #1 priority: 2`
+- `schedule #1 2030-01-02 10:00 Rappeler le client`
+- `done #1 #5` (lead ID followed by activity ID)
+- `archive #1`, `restore #1`
+
+### Full conversational AI (OpenRouter)
+
+Set a valid **personal** OpenRouter key before starting PHP, or save it locally
+in `data/openrouter.key` (excluded from Git). The default model is
+`openrouter/free`; optionally set `OPENROUTER_MODEL` to an available chat model
+that reliably follows JSON instructions. PHP cURL must be installed.
+Example on macOS or Linux (run from the project folder):
+
+```sh
+mkdir -p data
+chmod 700 data
+chmod 600 data/openrouter.key 2>/dev/null || true
+read -s -p "OpenRouter API key: " KEY
+printf '%s' "$KEY" > data/openrouter.key
+unset KEY
+chmod 600 data/openrouter.key
+sh start.sh
+```
+
+The `read -s -p` command above is for Bash; macOS users can first run `bash`
+or use a text editor to save the key in the ignored file. Do not commit it.
+If the provider is unavailable or returns an invalid structured response,
+the assistant falls back to local commands. The mode is displayed in the chat.
+Only scoped CRM data and recent conversation messages are sent to the external
+provider for AI answers; use synthetic demonstration data and follow your
+organization's policies. The automated tests cover local-mode actions and
+permissions without a paid API call.
 
 ## CRM tools
 
@@ -171,3 +223,84 @@ The app covers local lead management, users, reminders, appointments, interactio
 history and simple dashboard metrics. External CRM integrations, automated
 marketing, automatic SMS or email, native mobile apps and accounting are outside
 the current scope.
+
+## Démarrage rapide — macOS / Linux (démo)
+
+Depuis la racine du projet, avec PHP 8.2+ et les extensions `pdo_sqlite` et
+`mbstring` installées :
+
+```sh
+# macOS, si PHP n'est pas déjà installé : brew install php
+sh start.sh
+```
+
+Ouvrez http://127.0.0.1:8767/. Le script crée une base SQLite locale avec des
+données fictives, puis démarre le serveur. Il conserve les données lors des
+démarrages suivants. Utilisez `admin@example.test` ou `salma@example.test`
+avec le mot de passe de démonstration `Sillage-demo1`. Pour changer le port,
+utilisez `PORT=8768 sh start.sh`. Le mode démo ne doit pas être exposé sur Internet.
+
+## Architecture technique
+
+```text
+Navigateur
+  └── public/index.php  (point d'entrée HTTP)
+        ├── security.php       (en-têtes, session, CSRF, export CSV)
+        ├── app.php            (requêtes, authentification, autorisations)
+        │     ├── db.php       (PDO, requêtes préparées)
+        │     ├── crm_actions.php / crm_features.php
+        │     ├── lead_filters.php
+        │     └── chatbot.php  (OpenRouter, optionnel)
+        └── view.php           (HTML)
+              ├── forms.php / crm_pages.php
+              └── public/      (CSS et JavaScript)
+```
+
+Le modèle relationnel contient cinq tables :
+
+| Table | Fonction |
+| --- | --- |
+| users | Comptes, rôle administrateur, état actif |
+| leads | Prospects, propriétaire, étape commerciale et archivage |
+| activities | Relances, rendez-vous et historique liés à un lead |
+| lead_details | Priorité, valeur estimée, tags et valeurs personnalisées |
+| custom_fields | Définitions des champs personnalisés |
+
+Un utilisateur possède plusieurs leads ; un lead possède plusieurs activités
+et zéro ou une ligne de détails. Les requêtes sont filtrées selon le rôle :
+administrateur = tous les leads ; commercial = uniquement les siens.
+Les index sont créés par `php setup.php` (y compris pour une base déjà initialisée).
+La base peut être migrée sans supprimer ses données.
+
+## Validation et démonstration
+
+```sh
+php tests/unit.php
+find . -name '*.php' -exec php -l {} \;
+```
+
+Les tests HTTP utilisent une base de démonstration **distincte** et Python 3.
+Ne les lancez pas contre votre base réelle : ils créent, modifient, archivent et
+restaurent un prospect. GitHub Actions lance les vérifications sous PHP 8.2 et
+8.3, avec vérification JavaScript, tests unitaires et contrôle des workflows CRM.
+
+Parcours conseillé pour la soutenance :
+
+1. Se connecter en administrateur et présenter les indicateurs.
+2. Créer un lead avec un e-mail, puis changer son statut depuis le pipeline.
+3. Enregistrer une relance dans la fiche et consulter l'agenda.
+4. Rechercher le prospect et exporter la sélection en CSV.
+5. Consulter les analyses et montrer qu'un commercial ne voit que ses propres leads.
+6. Montrer l'assistant si une clé OpenRouter de démonstration est configurée.
+
+## Sécurité et limites
+
+Les mots de passe sont hachés, les requêtes utilisent PDO, les formulaires
+vérifient un jeton CSRF et les sorties HTML sont échappées. Les sessions
+expirent après 30 minutes d'inactivité et les exports CSV neutralisent les
+formules. Une limitation locale des tentatives de connexion est appliquée
+à la session. Pour une exposition publique réelle, prévoir HTTPS, une limitation
+des tentatives côté serveur indépendante des cookies, une stratégie de sauvegarde,
+une surveillance et un audit de sécurité. L'assistant optionnel envoie des données
+à OpenRouter : n'utilisez que des données fictives lors de la soutenance.
+Toute ancienne clé accidentellement versionnée doit être révoquée chez le fournisseur.

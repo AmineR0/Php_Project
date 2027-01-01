@@ -16,6 +16,7 @@ try {
   $env:DB_DSN = 'mysql:host=127.0.0.1;port=3306;dbname=sillage_crm_646fbe65;charset=utf8mb4'
   $env:DB_USER = $DatabaseUser
   $env:DB_PASS = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($pointer)
+  New-Item -ItemType Directory -Path (Join-Path $PSScriptRoot 'data') -Force | Out-Null
   if (Test-Path -LiteralPath $configPath) { throw 'Une configuration MySQL locale est déjà utilisée.' }
   $config = @{ dsn=$env:DB_DSN; user=$env:DB_USER; password=$env:DB_PASS } | ConvertTo-Json -Compress
   [System.IO.File]::WriteAllText($configPath, $config, (New-Object System.Text.UTF8Encoding($false)))
